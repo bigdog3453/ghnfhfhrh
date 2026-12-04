@@ -23,6 +23,9 @@ public class BigDog implements ClientModInitializer {
     public static boolean fullbright = false;
     public static final String[] SWING_NAMES = {"Normal", "Slow", "Smooth"};
     public static int swing = 0;
+    public static final String[] WEAPON_NAMES = {"Normal", "Katana", "Reaper Scythe", "Greatsword", "Dual Blades"};
+    public static final String[] WEAPON_IDS = {"", "katana", "scythe", "greatsword", "blade"};
+    public static int weapon = 0;
     public static final int INSPECT_TICKS = 40;
     public static int inspect = 0;
     private static boolean applied = false;

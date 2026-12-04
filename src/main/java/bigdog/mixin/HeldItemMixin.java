@@ -2,6 +2,11 @@ package bigdog.mixin;
 
 import bigdog.BigDog;
 import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Hand;
@@ -14,6 +19,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HeldItemRenderer.class)
 public class HeldItemMixin {
+    // Changes only what is drawn, never the real item
+    @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), argsOnly = true)
+    private ItemStack bigdog$skin(ItemStack stack, @Local(argsOnly = true) AbstractClientPlayerEntity player,
+                                  @Local(argsOnly = true) Hand hand) {
+        if (BigDog.weapon == 0) return stack;
+        ItemStack source = stack;
+        // Dual Blades: draw a second blade in an empty off hand
+        if (BigDog.weapon == 4 && hand == Hand.OFF_HAND && stack.isEmpty()) source = player.getMainHandStack();
+        if (!source.isIn(ItemTags.SWORDS)) return stack;
+        ItemStack copy = source.copy();
+        copy.set(DataComponentTypes.ITEM_MODEL,
+                Identifier.of("bigdogvisuals", BigDog.WEAPON_IDS[BigDog.weapon]));
+        return copy;
+    }
+
     // Third float argument is the swing progress
     @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), ordinal = 2, argsOnly = true)
     private float bigdog$smooth(float p) {

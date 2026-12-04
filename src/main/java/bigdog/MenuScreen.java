@@ -54,6 +54,7 @@ public class MenuScreen extends Screen {
         ctx.drawCenteredTextWithShadow(textRenderer, "Look different. Hit different.", cx, 44, 0xFFFFFFFF);
         button(ctx, mx, my, 70, "Hit Particles: " + BigDog.PARTICLE_NAMES[BigDog.particle], BigDog.particle > 0);
         button(ctx, mx, my, 130, "Swing: " + BigDog.SWING_NAMES[BigDog.swing], BigDog.swing > 0);
+        button(ctx, mx, my, 160, "Sword: " + BigDog.WEAPON_NAMES[BigDog.weapon], BigDog.weapon > 0);
         button(ctx, mx, my, 100, "Fullbright: " + (BigDog.fullbright ? "ON" : "OFF"), BigDog.fullbright);
     }
 
@@ -77,6 +78,7 @@ public class MenuScreen extends Screen {
         if (click.button() == 0) {
             if (over(click.x(), click.y(), 70)) { BigDog.particle = (BigDog.particle + 1) % BigDog.PARTICLE_NAMES.length; return true; }
             if (over(click.x(), click.y(), 130)) { BigDog.swing = (BigDog.swing + 1) % BigDog.SWING_NAMES.length; return true; }
+            if (over(click.x(), click.y(), 160)) { BigDog.weapon = (BigDog.weapon + 1) % BigDog.WEAPON_NAMES.length; return true; }
             if (over(click.x(), click.y(), 100)) { BigDog.fullbright = !BigDog.fullbright; return true; }
         }
         return super.mouseClicked(click, doubled);
