@@ -1,6 +1,8 @@
 package bigdog;
 
 import java.util.Random;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -8,41 +10,20 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 
 public class MenuScreen extends Screen {
+    private static final Identifier BACKDROP = Identifier.of("bigdogvisuals", "textures/gui/dusk_backdrop.png");
+
     public MenuScreen() { super(Text.literal("BigDog Visuals")); }
 
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
-        ctx.fillGradient(0, 0, width, height, 0xF0090012, 0xF02B0A4A);
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, BACKDROP, 0, 0, 0f, 0f, width, height, width, height);
         Random r = new Random(7);
         long t = Util.getMeasuringTimeMs();
-        for (int i = 0; i < 6; i++) {
-            int nx = r.nextInt(Math.max(width, 1));
-            int ny = r.nextInt(Math.max(height, 1));
-            for (int s = 60; s > 10; s -= 10) disc(ctx, nx, ny, s, 0x0A8A2BE2);
-        }
-        planet(ctx, t / 4000.0, 0.40, 14, 0xFF9D4EDD);
-        planet(ctx, -t / 6000.0 + 2, 0.46, 9, 0xFF4CC9F0);
-        planet(ctx, t / 9000.0 + 4, 0.34, 6, 0xFFFF70A6);
         for (int i = 0; i < 150; i++) {
             int speed = 1 + r.nextInt(3);
             int x = (int) ((r.nextInt(4000) + t * speed / 100) % Math.max(width, 1));
             int y = r.nextInt(Math.max(height, 1));
             ctx.fill(x, y, x + 1, y + 1, speed == 3 ? 0xFFFFFFFF : 0x99D8B4FF);
-        }
-    }
-
-    private void planet(DrawContext ctx, double angle, double orbit, int size, int color) {
-        int x = width / 2 + (int) (Math.cos(angle) * width * orbit);
-        int y = height / 2 + (int) (Math.sin(angle) * height * orbit);
-        disc(ctx, x, y, size + 4, (color & 0x00FFFFFF) | 0x33000000);
-        disc(ctx, x, y, size, color);
-        disc(ctx, x - size / 3, y - size / 3, size / 3, 0x55FFFFFF);
-    }
-
-    private void disc(DrawContext ctx, int cx, int cy, int radius, int color) {
-        for (int dy = -radius; dy <= radius; dy++) {
-            int dx = (int) Math.sqrt(radius * radius - dy * dy);
-            ctx.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, color);
         }
     }
 
@@ -68,7 +49,7 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < Modules.ALL.size(); i++) {
             Modules.Module m = Modules.ALL.get(i);
             int ry = y + ROW * (i + 1);
-            if (m.on().getAsBoolean()) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0xFF2F6FED);
+            if (m.on().getAsBoolean()) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0xFFD9731F);
             if (i == hover) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0x33FFFFFF);
             ctx.drawTextWithShadow(textRenderer, m.label().get(), x + 9, ry + 4, 0xFFFFFFFF);
         }
