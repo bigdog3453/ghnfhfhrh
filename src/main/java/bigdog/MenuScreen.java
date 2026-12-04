@@ -46,65 +46,40 @@ public class MenuScreen extends Screen {
         }
     }
 
+    private static final int W = 140, ROW = 15;
+
+    private int left() { return width / 2 - W / 2; }
+
+    private int top() { return Math.max(2, (height - ROW * (Modules.ALL.size() + 1)) / 2); }
+
+    private int rowAt(double mx, double my) {
+        if (mx < left() || mx >= left() + W || my < top() + ROW) return -1;
+        int i = (int) ((my - top() - ROW) / ROW);
+        return i < Modules.ALL.size() ? i : -1;
+    }
+
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
-        int cx = width / 2;
-        ctx.drawCenteredTextWithShadow(textRenderer, "BigDog Visuals", cx, 22, 0xFFC77DFF);
-        ctx.drawCenteredTextWithShadow(textRenderer, "Look different. Hit different.", cx, 36, 0xFFFFFFFF);
-        String[] names = labels();
-        for (int i = 0; i < names.length; i++) button(ctx, mx, my, i, names[i]);
-    }
-
-    private int left(int i) { return width / 2 - 154 + (i % 2) * 158; }
-
-    private int top(int i) { return 60 + (i / 2) * 26; }
-
-    private boolean over(double mx, double my, int i) {
-        return mx >= left(i) && mx < left(i) + 150 && my >= top(i) && my < top(i) + 20;
-    }
-
-    private String[] labels() {
-        return new String[] {
-            "Particles: " + BigDog.PARTICLE_NAMES[BigDog.particle], "Fullbright: " + onOff(BigDog.fullbright),
-            "Swing: " + BigDog.SWING_NAMES[BigDog.swing], "Sword: " + BigDog.WEAPON_NAMES[BigDog.weapon],
-            "Old Blockhit: " + onOff(BigDog.blockhit),
-            "Damage Tint: " + onOff(BigDog.tint),
-            "Halo: " + onOff(BigDog.halo), "Devil Horns: " + onOff(BigDog.horns),
-            "Wings: " + BigDog.WING_NAMES[BigDog.wings], "Cape: " + BigDog.CAPE_NAMES[BigDog.cape]
-        };
-    }
-
-    private static String onOff(boolean b) { return b ? "ON" : "OFF"; }
-
-    private void button(DrawContext ctx, int mx, int my, int i, String name) {
-        int x = left(i);
-        int y = top(i);
-        int pulse = 60 + (int) (40 * Math.sin(Util.getMeasuringTimeMs() / 200.0));
-        if (over(mx, my, i)) ctx.fill(x - 2, y - 2, x + 152, y + 22, (pulse << 24) | 0xB45CFF);
-        ctx.fill(x, y, x + 150, y + 20, name.endsWith("OFF") || name.endsWith("Off") || name.endsWith("Normal") ? 0xFF17101F : 0xFF6A1FB5);
-        ctx.drawCenteredTextWithShadow(textRenderer, name, x + 75, y + 6, 0xFFFFFFFF);
+        int x = left(), y = top();
+        ctx.fill(x, y, x + W, y + ROW * (Modules.ALL.size() + 1) + 2, 0xF0161922);
+        ctx.drawTextWithShadow(textRenderer, "Visuals", x + 8, y + 4, 0xFFFFFFFF);
+        int hover = rowAt(mx, my);
+        for (int i = 0; i < Modules.ALL.size(); i++) {
+            Modules.Module m = Modules.ALL.get(i);
+            int ry = y + ROW * (i + 1);
+            if (m.on().getAsBoolean()) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0xFF2F6FED);
+            if (i == hover) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0x33FFFFFF);
+            ctx.drawTextWithShadow(textRenderer, m.label().get(), x + 9, ry + 4, 0xFFFFFFFF);
+        }
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        if (click.button() == 0) {
-            for (int i = 0; i < labels().length; i++) {
-                if (!over(click.x(), click.y(), i)) continue;
-                switch (i) {
-                    case 0 -> BigDog.particle = (BigDog.particle + 1) % BigDog.PARTICLE_NAMES.length;
-                    case 1 -> BigDog.fullbright = !BigDog.fullbright;
-                    case 2 -> BigDog.swing = (BigDog.swing + 1) % BigDog.SWING_NAMES.length;
-                    case 3 -> BigDog.weapon = (BigDog.weapon + 1) % BigDog.WEAPON_NAMES.length;
-                    case 4 -> BigDog.blockhit = !BigDog.blockhit;
-                    case 5 -> BigDog.tint = !BigDog.tint;
-                    case 6 -> BigDog.halo = !BigDog.halo;
-                    case 7 -> BigDog.horns = !BigDog.horns;
-                    case 8 -> BigDog.wings = (BigDog.wings + 1) % BigDog.WING_NAMES.length;
-                    default -> BigDog.cape = (BigDog.cape + 1) % BigDog.CAPE_NAMES.length;
-                }
-                return true;
-            }
+        int i = rowAt(click.x(), click.y());
+        if (click.button() == 0 && i >= 0) {
+            Modules.ALL.get(i).click().run();
+            return true;
         }
         return super.mouseClicked(click, doubled);
     }

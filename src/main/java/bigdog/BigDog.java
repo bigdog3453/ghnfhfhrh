@@ -30,7 +30,8 @@ public class BigDog implements ClientModInitializer {
     public static final String[] WEAPON_NAMES = {"Normal", "Katana", "Reaper Scythe", "Greatsword", "Dual Blades"};
     public static final String[] WEAPON_IDS = {"", "katana", "scythe", "greatsword", "blade"};
     public static int weapon = 0;
-    public static boolean blockhit, tint, halo, horns;
+    public static boolean blockhit, tint, halo, horns, crosshair, jumpCircles;
+    private static boolean wasOnGround = true;
     public static final String[] CAPE_NAMES = {"Off", "Galaxy", "Purple"};
     public static int cape = 0;
     public static final String[] WING_NAMES = {"Off", "Angel", "Demon"};
@@ -54,6 +55,27 @@ public class BigDog implements ClientModInitializer {
             int h = ctx.getScaledWindowHeight();
             MinecraftClient mc = MinecraftClient.getInstance();
             if (tint && mc.player != null && mc.player.hurtTime > 0) ctx.fill(0, 0, w, h, 0x449D4EDD);
+            if (crosshair) {
+                int x = w / 2, y = h / 2, c = 0xFF4D8DFF;
+                ctx.fill(x - 6, y, x - 2, y + 1, c);
+                ctx.fill(x + 3, y, x + 7, y + 1, c);
+                ctx.fill(x, y - 6, x + 1, y - 2, c);
+                ctx.fill(x, y + 3, x + 1, y + 7, c);
+            }
+            if (mc.currentScreen != null || mc.options.hudHidden) return;
+            // Top bar and a list of enabled modules
+            String info = "BigDog Visuals  |  " + mc.getCurrentFps() + " fps";
+            int iw = mc.textRenderer.getWidth(info);
+            ctx.fill(w / 2 - iw / 2 - 6, 4, w / 2 + iw / 2 + 6, 18, 0xCC11131A);
+            ctx.drawCenteredTextWithShadow(mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
+            int y = 4;
+            for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean())
+                    .sorted((a, b) -> mc.textRenderer.getWidth(b.name()) - mc.textRenderer.getWidth(a.name())).toList()) {
+                int tw = mc.textRenderer.getWidth(m.name());
+                ctx.fill(w - tw - 8, y, w, y + 11, 0x99000000);
+                ctx.drawTextWithShadow(mc.textRenderer, m.name(), w - tw - 4, y + 2, 0xFFFFFFFF);
+                y += 11;
+            }
         });
 
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
@@ -70,6 +92,17 @@ public class BigDog implements ClientModInitializer {
             while (inspectKey.wasPressed()) inspect = INSPECT_TICKS;
             if (inspect > 0) inspect--;
             if (client.player == null) return;
+            boolean onGround = client.player.isOnGround();
+            if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0 && client.world != null) {
+                for (int i = 0; i < 32; i++) {
+                    double a = i * Math.PI / 16;
+                    client.world.addParticleClient(ParticleTypes.END_ROD,
+                            client.player.getX() + Math.cos(a) * 0.4, client.player.getY(),
+                            client.player.getZ() + Math.sin(a) * 0.4,
+                            Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08);
+                }
+            }
+            wasOnGround = onGround;
             if (fullbright) {
                 client.player.addStatusEffect(new StatusEffectInstance(
                         StatusEffects.NIGHT_VISION, 400, 0, false, false, false));
