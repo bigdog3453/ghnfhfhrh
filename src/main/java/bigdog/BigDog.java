@@ -10,7 +10,13 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.particle.ParticleEffect;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.ActionResult;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -22,10 +28,11 @@ import net.minecraft.entity.effect.StatusEffects;
 import org.lwjgl.glfw.GLFW;
 
 public class BigDog implements ClientModInitializer {
-    public static final String[] PARTICLE_NAMES = {"Off", "Stars", "Fire", "Sakura", "Lightning", "Hearts"};
+    public static final String[] PARTICLE_NAMES = {"Off", "Crit", "Magic Crit", "Spark", "Flame", "Soul Flame",
+            "End Rod", "Totem", "Heart", "Dust", "Sakura"};
     public static int particle = 1;
     public static boolean fullbright = false;
-    public static final String[] SWING_NAMES = {"Normal", "Slow", "Smooth"};
+    public static final String[] SWING_NAMES = {"Normal", "Slow", "Smooth", "Slash", "Chop", "Hook", "Double Tap", "Push"};
     public static int swing = 0;
     public static final String[] WEAPON_NAMES = {"Normal", "Katana", "Reaper Scythe", "Greatsword", "Dual Blades"};
     public static final String[] WEAPON_IDS = {"", "katana", "scythe", "greatsword", "blade"};
@@ -115,23 +122,52 @@ public class BigDog implements ClientModInitializer {
 
     }
 
+    // Hit particle burst ported from Anubis Client (4ldenz, GPL-3.0-only)
     private static void burst(Entity target) {
-        ClientWorld world = MinecraftClient.getInstance().world;
-        if (world == null) return;
-        SimpleParticleType type = switch (particle) {
-            case 1 -> ParticleTypes.END_ROD;
-            case 2 -> ParticleTypes.FLAME;
-            case 3 -> ParticleTypes.CHERRY_LEAVES;
-            case 4 -> ParticleTypes.ELECTRIC_SPARK;
-            default -> ParticleTypes.HEART;
-        };
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientWorld world = mc.world;
+        if (world == null || mc.player == null || !(target instanceof LivingEntity)) return;
+
+        ParticleEffect type;
+        double speed, jitter;
+        switch (particle) {
+            case 1 -> { type = ParticleTypes.CRIT; speed = 0.8; jitter = 0.1; }
+            case 2 -> { type = ParticleTypes.ENCHANTED_HIT; speed = 0.8; jitter = 0.1; }
+            case 3 -> { type = ParticleTypes.ELECTRIC_SPARK; speed = 0.16; jitter = 0.1; }
+            case 4 -> { type = ParticleTypes.FLAME; speed = 0.035; jitter = 0.12; }
+            case 5 -> { type = ParticleTypes.SOUL_FIRE_FLAME; speed = 0.035; jitter = 0.12; }
+            case 6 -> { type = ParticleTypes.END_ROD; speed = 0.09; jitter = 0.1; }
+            case 7 -> { type = ParticleTypes.TOTEM_OF_UNDYING; speed = 0.45; jitter = 0.1; }
+            case 8 -> { type = ParticleTypes.HEART; speed = 0; jitter = 0.35; }
+            case 9 -> { type = new DustParticleEffect(0x9D4EDD, 1.0f); speed = 1.0; jitter = 0.3; }
+            default -> { type = ParticleTypes.CHERRY_LEAVES; speed = 0.1; jitter = 0.3; }
+        }
+
+        // Where the hit landed
+        Box box = target.getBoundingBox();
+        Vec3d from;
+        if (mc.crosshairTarget instanceof EntityHitResult hit && hit.getEntity() == target) {
+            from = hit.getPos();
+        } else {
+            Vec3d eye = mc.player.getEyePos();
+            from = new Vec3d(MathHelper.clamp(eye.x, box.minX, box.maxX),
+                    MathHelper.clamp(eye.y, box.minY, box.maxY),
+                    MathHelper.clamp(eye.z, box.minZ, box.maxZ));
+        }
+        Vec3d out = from.subtract(box.getCenter());
+        if (out.lengthSquared() < 1.0e-6) out = mc.player.getRotationVector().multiply(-1);
+        out = out.normalize();
+
         Random r = new Random();
-        for (int n = 0; n < 15; n++) {
+        for (int n = 0; n < 10; n++) {
+            Vec3d random = new Vec3d(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize();
+            Vec3d dir = out.multiply(0.8).add(random).add(0, 0.25, 0).normalize();
+            double v = speed * (0.6 + 0.4 * r.nextDouble());
             world.addParticleClient(type,
-                    target.getX() + r.nextDouble() - 0.5,
-                    target.getY() + r.nextDouble() * target.getHeight(),
-                    target.getZ() + r.nextDouble() - 0.5,
-                    (r.nextDouble() - 0.5) * 0.15, r.nextDouble() * 0.1, (r.nextDouble() - 0.5) * 0.15);
+                    from.x + r.nextGaussian() * jitter,
+                    from.y + r.nextGaussian() * jitter,
+                    from.z + r.nextGaussian() * jitter,
+                    dir.x * v, dir.y * v, dir.z * v);
         }
     }
 }

@@ -1,2 +1,6 @@
 Menu backdrop (textures/gui/dusk_backdrop.png) is from Anubis Client by 4ldenz,
 GPL-3.0-only. See LICENSE_anubis. Added to BigDog Visuals on 2026-12-04.
+
+Swing styles (Slash, Chop, Hook, Double Tap, Push) and the hit particle burst are
+ported from Anubis Client by 4ldenz (GPL-3.0-only), modified for BigDog Visuals
+on 2026-12-04. See LICENSE_anubis.
