@@ -44,7 +44,6 @@ public class HeldItemMixin {
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
     private void bigdog$inspectStart(CallbackInfo ci, @Local(argsOnly = true) MatrixStack matrices,
                                      @Local(argsOnly = true) Hand hand,
-                                     @Local(argsOnly = true, ordinal = 2) float swingProgress,
                                      @Local(argsOnly = true) ItemStack item) {
         matrices.push();
         if (hand == Hand.MAIN_HAND && item.isIn(ItemTags.SWORDS)) {
@@ -52,11 +51,6 @@ public class HeldItemMixin {
                 matrices.translate(0.4f, -0.4f, -0.72f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(55f));
                 matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(25f));
-                matrices.translate(-0.56f, 0.52f, 0.72f);
-            }
-            if (BigDog.spin && swingProgress > 0) {
-                matrices.translate(0.56f, -0.52f, -0.72f);
-                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(360f * swingProgress));
                 matrices.translate(-0.56f, 0.52f, 0.72f);
             }
         }

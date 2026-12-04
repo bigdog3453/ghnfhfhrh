@@ -68,10 +68,10 @@ public class MenuScreen extends Screen {
         return new String[] {
             "Particles: " + BigDog.PARTICLE_NAMES[BigDog.particle], "Fullbright: " + onOff(BigDog.fullbright),
             "Swing: " + BigDog.SWING_NAMES[BigDog.swing], "Sword: " + BigDog.WEAPON_NAMES[BigDog.weapon],
-            "Spin: " + onOff(BigDog.spin), "Old Blockhit: " + onOff(BigDog.blockhit),
-            "Crosshair: " + onOff(BigDog.crosshair), "Damage Tint: " + onOff(BigDog.tint),
+            "Old Blockhit: " + onOff(BigDog.blockhit),
+            "Damage Tint: " + onOff(BigDog.tint),
             "Halo: " + onOff(BigDog.halo), "Devil Horns: " + onOff(BigDog.horns),
-            "Wings: " + BigDog.WING_NAMES[BigDog.wings]
+            "Wings: " + BigDog.WING_NAMES[BigDog.wings], "Cape: " + BigDog.CAPE_NAMES[BigDog.cape]
         };
     }
 
@@ -96,13 +96,12 @@ public class MenuScreen extends Screen {
                     case 1 -> BigDog.fullbright = !BigDog.fullbright;
                     case 2 -> BigDog.swing = (BigDog.swing + 1) % BigDog.SWING_NAMES.length;
                     case 3 -> BigDog.weapon = (BigDog.weapon + 1) % BigDog.WEAPON_NAMES.length;
-                    case 4 -> BigDog.spin = !BigDog.spin;
-                    case 5 -> BigDog.blockhit = !BigDog.blockhit;
-                    case 6 -> BigDog.crosshair = !BigDog.crosshair;
-                    case 7 -> BigDog.tint = !BigDog.tint;
-                    case 8 -> BigDog.halo = !BigDog.halo;
-                    case 9 -> BigDog.horns = !BigDog.horns;
-                    default -> BigDog.wings = (BigDog.wings + 1) % BigDog.WING_NAMES.length;
+                    case 4 -> BigDog.blockhit = !BigDog.blockhit;
+                    case 5 -> BigDog.tint = !BigDog.tint;
+                    case 6 -> BigDog.halo = !BigDog.halo;
+                    case 7 -> BigDog.horns = !BigDog.horns;
+                    case 8 -> BigDog.wings = (BigDog.wings + 1) % BigDog.WING_NAMES.length;
+                    default -> BigDog.cape = (BigDog.cape + 1) % BigDog.CAPE_NAMES.length;
                 }
                 return true;
             }
