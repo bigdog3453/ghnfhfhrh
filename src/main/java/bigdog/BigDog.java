@@ -1,18 +1,25 @@
 package bigdog;
 
+import java.util.Random;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.util.ActionResult;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class BigDog implements ClientModInitializer {
-    public static boolean crosshair = true;
+    public static final String[] PARTICLE_NAMES = {"Off", "Stars", "Fire", "Sakura", "Lightning", "Hearts"};
+    public static int particle = 1;
     public static boolean fullbright = false;
     private static boolean applied = false;
 
@@ -21,6 +28,11 @@ public class BigDog implements ClientModInitializer {
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.bigdogvisuals.menu", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (world.isClient() && particle > 0 && !player.isSpectator()) burst(entity);
+            return ActionResult.PASS;
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.wasPressed()) client.setScreen(new MenuScreen());
@@ -35,16 +47,25 @@ public class BigDog implements ClientModInitializer {
             }
         });
 
-        // Drawn on top of the normal crosshair
-        HudElementRegistry.addLast(Identifier.of("bigdogvisuals", "crosshair"), (ctx, tick) -> {
-            if (!crosshair) return;
-            int x = ctx.getScaledWindowWidth() / 2;
-            int y = ctx.getScaledWindowHeight() / 2;
-            int c = 0xFFB45CFF;
-            ctx.fill(x - 6, y, x - 2, y + 1, c);
-            ctx.fill(x + 3, y, x + 7, y + 1, c);
-            ctx.fill(x, y - 6, x + 1, y - 2, c);
-            ctx.fill(x, y + 3, x + 1, y + 7, c);
-        });
+    }
+
+    private static void burst(Entity target) {
+        ClientWorld world = MinecraftClient.getInstance().world;
+        if (world == null) return;
+        SimpleParticleType type = switch (particle) {
+            case 1 -> ParticleTypes.END_ROD;
+            case 2 -> ParticleTypes.FLAME;
+            case 3 -> ParticleTypes.CHERRY_LEAVES;
+            case 4 -> ParticleTypes.ELECTRIC_SPARK;
+            default -> ParticleTypes.HEART;
+        };
+        Random r = new Random();
+        for (int n = 0; n < 15; n++) {
+            world.addParticleClient(type,
+                    target.getX() + r.nextDouble() - 0.5,
+                    target.getY() + r.nextDouble() * target.getHeight(),
+                    target.getZ() + r.nextDouble() - 0.5,
+                    (r.nextDouble() - 0.5) * 0.15, r.nextDouble() * 0.1, (r.nextDouble() - 0.5) * 0.15);
+        }
     }
 }
