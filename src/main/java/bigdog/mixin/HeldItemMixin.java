@@ -1,6 +1,7 @@
 package bigdog.mixin;
 
 import bigdog.BigDog;
+import bigdog.Effects;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -45,6 +46,7 @@ public class HeldItemMixin {
                               @Local(argsOnly = true) ItemStack item) {
         matrices.push();
         float result = swing;
+        if (Effects.hand > 0) bigdog$handPose(matrices, hand);
         if (BigDog.swing == 2) result = swing * swing * (3 - 2 * swing);
         if (BigDog.swing >= 3 && hand == Hand.MAIN_HAND && !item.isEmpty()) {
             if (swing > 0f && swing < 1f) bigdog$style(matrices, swing);
@@ -66,6 +68,23 @@ public class HeldItemMixin {
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-20f * amount));
         matrices.translate(-0.56f, 0.52f, 0.72f);
         return result;
+    }
+
+    @Unique
+    private static void bigdog$handPose(MatrixStack m, Hand hand) {
+        float side = MinecraftClient.getInstance().player.getMainArm() == Arm.LEFT ? -1f : 1f;
+        if (hand == Hand.OFF_HAND) side = -side;
+        float y = 0f, z = 0f, roll = 0f, scale = 1f;
+        switch (Effects.hand) {
+            case 1 -> y = -0.18f;
+            case 2 -> scale = 0.7f;
+            case 3 -> z = 0.15f;
+            default -> roll = 20f;
+        }
+        m.translate(side * 0.56f, -0.52f + y, -0.72f + z);
+        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * roll));
+        m.scale(scale, scale, scale);
+        m.translate(side * -0.56f, 0.52f, 0.72f);
     }
 
     // Swing styles ported from Anubis Client SwingAnimationModule (4ldenz, GPL-3.0-only)

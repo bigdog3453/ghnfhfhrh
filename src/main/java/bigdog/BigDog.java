@@ -57,6 +57,10 @@ public class BigDog implements ClientModInitializer {
                 "key.bigdogvisuals.inspect", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_V, KeyBinding.Category.MISC));
 
+        KeyBinding zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bigdogvisuals.zoom", InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_C, KeyBinding.Category.MISC));
+
         HudElementRegistry.addLast(Identifier.of("bigdogvisuals", "overlay"), (ctx, counter) -> {
             int w = ctx.getScaledWindowWidth();
             int h = ctx.getScaledWindowHeight();
@@ -98,16 +102,12 @@ public class BigDog implements ClientModInitializer {
             while (open.wasPressed()) client.setScreen(new MenuScreen());
             while (inspectKey.wasPressed()) inspect = INSPECT_TICKS;
             if (inspect > 0) inspect--;
+            Effects.zoomHeld = zoomKey.isPressed() && client.currentScreen == null;
+            Effects.tick(client);
             if (client.player == null) return;
             boolean onGround = client.player.isOnGround();
-            if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0 && client.world != null) {
-                for (int i = 0; i < 32; i++) {
-                    double a = i * Math.PI / 16;
-                    client.world.addParticleClient(ParticleTypes.END_ROD,
-                            client.player.getX() + Math.cos(a) * 0.4, client.player.getY(),
-                            client.player.getZ() + Math.sin(a) * 0.4,
-                            Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08);
-                }
+            if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0) {
+                Effects.jump(client.player.getX(), client.player.getY(), client.player.getZ());
             }
             wasOnGround = onGround;
             if (fullbright) {

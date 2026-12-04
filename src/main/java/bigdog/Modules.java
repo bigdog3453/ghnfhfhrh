@@ -32,6 +32,14 @@ public class Modules {
         choice("Wings", () -> BigDog.WING_NAMES[BigDog.wings], () -> BigDog.wings > 0,
                 () -> BigDog.wings = (BigDog.wings + 1) % BigDog.WING_NAMES.length),
         choice("Cape", () -> BigDog.CAPE_NAMES[BigDog.cape], () -> BigDog.cape > 0,
-                () -> BigDog.cape = (BigDog.cape + 1) % BigDog.CAPE_NAMES.length)
+                () -> BigDog.cape = (BigDog.cape + 1) % BigDog.CAPE_NAMES.length),
+        choice("Floating Orbs", () -> Effects.RELIC_NAMES[Effects.relics], () -> Effects.relics > 0,
+                () -> Effects.relics = (Effects.relics + 1) % Effects.RELIC_NAMES.length),
+        toggle("Trails", () -> Effects.trails, () -> Effects.trails = !Effects.trails),
+        choice("Hand Pose", () -> Effects.HAND_NAMES[Effects.hand], () -> Effects.hand > 0,
+                () -> Effects.hand = (Effects.hand + 1) % Effects.HAND_NAMES.length),
+        toggle("Zoom (hold C)", () -> Effects.zoom, () -> Effects.zoom = !Effects.zoom),
+        choice("Custom FOV", () -> Effects.FOV_NAMES[Effects.fov], () -> Effects.fov > 0,
+                () -> Effects.fov = (Effects.fov + 1) % Effects.FOV_NAMES.length)
     );
 }

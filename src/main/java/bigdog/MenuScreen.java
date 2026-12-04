@@ -27,28 +27,39 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static final int W = 140, ROW = 15;
+    private static final int W = 140, ROW = 15, GAP = 6, PER_COLUMN = 9;
 
-    private int left() { return width / 2 - W / 2; }
+    private int left(int column) { return width / 2 - W - GAP / 2 + column * (W + GAP); }
 
-    private int top() { return Math.max(2, (height - ROW * (Modules.ALL.size() + 1)) / 2); }
+    private int top() { return Math.max(2, (height - ROW * (PER_COLUMN + 1)) / 2); }
 
     private int rowAt(double mx, double my) {
-        if (mx < left() || mx >= left() + W || my < top() + ROW) return -1;
-        int i = (int) ((my - top() - ROW) / ROW);
-        return i < Modules.ALL.size() ? i : -1;
+        if (my < top() + ROW) return -1;
+        int row = (int) ((my - top() - ROW) / ROW);
+        if (row >= PER_COLUMN) return -1;
+        for (int column = 0; column < 2; column++) {
+            if (mx >= left(column) && mx < left(column) + W) {
+                int i = column * PER_COLUMN + row;
+                return i < Modules.ALL.size() ? i : -1;
+            }
+        }
+        return -1;
     }
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
-        int x = left(), y = top();
-        ctx.fill(x, y, x + W, y + ROW * (Modules.ALL.size() + 1) + 2, 0xF0161922);
-        ctx.drawTextWithShadow(textRenderer, "Visuals", x + 8, y + 4, 0xFFFFFFFF);
+        int y = top();
+        for (int column = 0; column < 2; column++) {
+            int x = left(column);
+            ctx.fill(x, y, x + W, y + ROW * (PER_COLUMN + 1) + 2, 0xF0161922);
+            ctx.drawTextWithShadow(textRenderer, column == 0 ? "Visuals" : "More", x + 8, y + 4, 0xFFFFFFFF);
+        }
         int hover = rowAt(mx, my);
         for (int i = 0; i < Modules.ALL.size(); i++) {
             Modules.Module m = Modules.ALL.get(i);
-            int ry = y + ROW * (i + 1);
+            int x = left(i / PER_COLUMN);
+            int ry = y + ROW * (i % PER_COLUMN + 1);
             if (m.on().getAsBoolean()) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0xFFD9731F);
             if (i == hover) ctx.fill(x + 3, ry + 1, x + W, ry + ROW, 0x33FFFFFF);
             ctx.drawTextWithShadow(textRenderer, m.label().get(), x + 9, ry + 4, 0xFFFFFFFF);
