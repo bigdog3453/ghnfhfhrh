@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "bigdog.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["SwingSpeedMixin", "HeldItemMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

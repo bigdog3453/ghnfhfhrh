@@ -21,6 +21,10 @@ public class BigDog implements ClientModInitializer {
     public static final String[] PARTICLE_NAMES = {"Off", "Stars", "Fire", "Sakura", "Lightning", "Hearts"};
     public static int particle = 1;
     public static boolean fullbright = false;
+    public static final String[] SWING_NAMES = {"Normal", "Slow", "Smooth"};
+    public static int swing = 0;
+    public static final int INSPECT_TICKS = 40;
+    public static int inspect = 0;
     private static boolean applied = false;
 
     @Override
@@ -29,6 +33,10 @@ public class BigDog implements ClientModInitializer {
                 "key.bigdogvisuals.menu", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
 
+        KeyBinding inspectKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bigdogvisuals.inspect", InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_V, KeyBinding.Category.MISC));
+
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClient() && particle > 0 && !player.isSpectator()) burst(entity);
             return ActionResult.PASS;
@@ -36,6 +44,8 @@ public class BigDog implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.wasPressed()) client.setScreen(new MenuScreen());
+            while (inspectKey.wasPressed()) inspect = INSPECT_TICKS;
+            if (inspect > 0) inspect--;
             if (client.player == null) return;
             if (fullbright) {
                 client.player.addStatusEffect(new StatusEffectInstance(

@@ -6,5 +6,6 @@
   "description": "Look different. Hit different.",
   "environment": "client",
   "entrypoints": { "client": ["bigdog.BigDog"] },
+  "mixins": ["bigdog.mixins.json"],
   "depends": { "minecraft": "1.21.11", "fabricloader": ">=0.18.1", "fabric-api": "*", "java": ">=21" }
 }
