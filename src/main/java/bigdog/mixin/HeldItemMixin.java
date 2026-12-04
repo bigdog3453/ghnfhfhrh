@@ -2,6 +2,7 @@ package bigdog.mixin;
 
 import bigdog.BigDog;
 import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
@@ -42,8 +43,23 @@ public class HeldItemMixin {
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
     private void bigdog$inspectStart(CallbackInfo ci, @Local(argsOnly = true) MatrixStack matrices,
-                                     @Local(argsOnly = true) Hand hand) {
+                                     @Local(argsOnly = true) Hand hand,
+                                     @Local(argsOnly = true, ordinal = 2) float swingProgress,
+                                     @Local(argsOnly = true) ItemStack item) {
         matrices.push();
+        if (hand == Hand.MAIN_HAND && item.isIn(ItemTags.SWORDS)) {
+            if (BigDog.blockhit && MinecraftClient.getInstance().options.useKey.isPressed()) {
+                matrices.translate(0.4f, -0.4f, -0.72f);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(55f));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(25f));
+                matrices.translate(-0.56f, 0.52f, 0.72f);
+            }
+            if (BigDog.spin && swingProgress > 0) {
+                matrices.translate(0.56f, -0.52f, -0.72f);
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(360f * swingProgress));
+                matrices.translate(-0.56f, 0.52f, 0.72f);
+            }
+        }
         if (BigDog.inspect <= 0 || hand != Hand.MAIN_HAND) return;
         float done = 1f - (float) BigDog.inspect / BigDog.INSPECT_TICKS;
         float amount = (float) Math.sin(done * Math.PI);
