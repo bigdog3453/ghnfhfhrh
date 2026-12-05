@@ -1,81 +1,419 @@
-package bigdog;
+package net.anubis.client.module.impl.misc;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Objects;
+import net.anubis.client.event.EventHandler;
+import net.anubis.client.event.Stage;
+import net.anubis.client.event.impl.PacketAppliedEvent;
+import net.anubis.client.event.impl.Render3DEvent;
+import net.anubis.client.event.impl.TickEvent;
+import net.anubis.client.module.ClientModule;
+import net.anubis.client.module.ModuleCategory;
+import net.anubis.client.module.impl.client.PerformanceModule;
+import net.anubis.client.module.setting.BooleanSetting;
+import net.anubis.client.module.setting.ModeSetting;
+import net.anubis.client.module.setting.NumberSetting;
+import net.anubis.client.util.AmethystLight;
+import net.anubis.client.util.GeodeGlowScan;
+import net.anubis.client.util.LevelUtil;
+import net.anubis.client.util.PerformanceBudget;
+import net.anubis.client.util.TracerEngine;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.class_12179;
+import net.minecraft.class_12180;
+import net.minecraft.class_1923;
+import net.minecraft.class_2246;
+import net.minecraft.class_2248;
+import net.minecraft.class_2338;
+import net.minecraft.class_2350;
+import net.minecraft.class_238;
+import net.minecraft.class_243;
+import net.minecraft.class_2596;
+import net.minecraft.class_2626;
+import net.minecraft.class_2637;
+import net.minecraft.class_2672;
+import net.minecraft.class_2676;
+import net.minecraft.class_2680;
+import net.minecraft.class_2818;
+import net.minecraft.class_2826;
+import net.minecraft.class_2841;
+import net.minecraft.class_310;
+import net.minecraft.class_638;
 
-// Farm helper: marks fully grown amethyst clusters you have actually had in view,
-// and puts a red box round their chunk. Drawn with depth testing, never through walls.
-public final class ClusterHighlight {
-    public static boolean on = false;
+@Environment(EnvType.CLIENT)
+public final class AmethystBypassModule extends ClientModule {
+   private static final int COLOR = -3636481;
+   private static final float LINE_WIDTH = 1.5F;
+   private static final int RESCAN_TICKS = 20;
+   private static final long BUDGET_NANOS = 2000000L;
+   private static final String ANBS_SCAN = "ANBS+ Scan";
+   private static final int MAX_GLOW_MARKS = 200;
+   private static final int FULL_REFRESH_TICKS = 600;
+   private final ModeSetting method = (ModeSetting)this.addSetting("method", new ModeSetting("Method", "Bypass", new String[]{"Bypass", "Light", "ANBS+ Scan"}));
+   private final NumberSetting minCells = (NumberSetting)this.addSetting("min-cells", (new NumberSetting("Min Cells", 12.0F, 1.0F, 100.0F)).step(1.0F));
+   private final BooleanSetting tracer = (BooleanSetting)this.addSetting("tracer", new BooleanSetting("Tracer", false));
+   private final ArrayDeque<class_1923> queue = new ArrayDeque();
+   private final LongOpenHashSet found = new LongOpenHashSet();
+   private final LongOpenHashSet bypassScanned = new LongOpenHashSet();
+   private final Long2ObjectOpenHashMap<class_2338> bypassMarkers = new Long2ObjectOpenHashMap();
+   private final Long2ObjectOpenHashMap<long[]> chunkHits = new Long2ObjectOpenHashMap();
+   private final LongOpenHashSet lightScanned = new LongOpenHashSet();
+   private final LongOpenHashSet chunkFound = new LongOpenHashSet();
+   private boolean hitsChanged;
+   private int sinceRefresh;
+   private final GeodeGlowScan glow = new GeodeGlowScan();
+   private final LongArrayList glowCells = new LongArrayList();
+   private long[] hits = new long[0];
+   private int tick;
 
-    private static final int RANGE = 20, HEIGHT = 12, LIMIT = 400;
-    private static final Set<BlockPos> SEEN = new HashSet<>();
-    private static ClientWorld lastWorld;
-    private static int wait = 0;
+   public AmethystBypassModule() {
+      super("amethyst-bypass", "Amethyst Bypass", "Shows amethyst geodes hidden by anti-xray.", ModuleCategory.BASE_RAID);
+      this.method.onChange(this::restart);
+      this.minCells.visibleWhen(() -> this.method.is("ANBS+ Scan"));
+   }
 
-    public static void tick(MinecraftClient mc) {
-        if (!on || mc.world == null || mc.player == null || mc.world != lastWorld) {
-            lastWorld = mc.world;
-            SEEN.clear();
-            wait = 0;
-            return;
-        }
-        if (--wait > 0) return;
-        wait = 20; // once a second
+   protected void onEnable() {
+      this.restart();
+   }
 
-        // Forget clusters that have been harvested
-        SEEN.removeIf(p -> mc.world.isChunkLoaded(p.getX() >> 4, p.getZ() >> 4)
-                && !mc.world.getBlockState(p).isOf(Blocks.AMETHYST_CLUSTER));
+   protected void onDisable() {
+      this.restart();
+   }
 
-        BlockPos centre = mc.player.getBlockPos();
-        Vec3d eye = mc.player.getEyePos();
-        BlockPos.Mutable pos = new BlockPos.Mutable();
-        for (int x = -RANGE; x <= RANGE; x++) {
-            for (int y = -HEIGHT; y <= HEIGHT; y++) {
-                for (int z = -RANGE; z <= RANGE; z++) {
-                    pos.set(centre.getX() + x, centre.getY() + y, centre.getZ() + z);
-                    // Only the final growth stage, not the buds
-                    if (SEEN.size() >= LIMIT || SEEN.contains(pos)
-                            || !mc.world.getBlockState(pos).isOf(Blocks.AMETHYST_CLUSTER)) continue;
-                    // Only count it if nothing is in the way
-                    BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, Vec3d.ofCenter(pos),
-                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-                    if (hit.getBlockPos().equals(pos)) SEEN.add(pos.toImmutable());
-                }
+   private void restart() {
+      this.queue.clear();
+      this.found.clear();
+      this.bypassScanned.clear();
+      this.bypassMarkers.clear();
+      this.chunkHits.clear();
+      this.lightScanned.clear();
+      this.hitsChanged = false;
+      this.sinceRefresh = 0;
+      this.hits = new long[0];
+      this.tick = 0;
+   }
+
+   @EventHandler(
+      stage = Stage.POST
+   )
+   public void onTick(TickEvent event) {
+      class_310 mc = class_310.method_1551();
+      class_638 level = mc.field_1687;
+      if (level != null && mc.field_1724 != null) {
+         boolean bypass = this.method.is("Bypass");
+         if (this.queue.isEmpty()) {
+            if (++this.tick < 20) {
+               return;
             }
-        }
-    }
 
-    public static void render(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
-        if (!on) return;
-        float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 250.0);
-        // lowest and highest cluster in each chunk
-        Map<ChunkPos, int[]> chunks = new HashMap<>();
-        for (BlockPos pos : SEEN) {
-            int[] heights = chunks.computeIfAbsent(new ChunkPos(pos), c -> new int[] {pos.getY(), pos.getY()});
-            heights[0] = Math.min(heights[0], pos.getY());
-            heights[1] = Math.max(heights[1], pos.getY());
-            Glow.outline(matrices, out, (float) (pos.getX() - camera.x), (float) (pos.getY() - camera.y),
-                    (float) (pos.getZ() - camera.z), 0xC77DFF, pulse);
-        }
-        for (Map.Entry<ChunkPos, int[]> chunk : chunks.entrySet()) {
-            float x = (float) (chunk.getKey().getStartX() - camera.x);
-            float z = (float) (chunk.getKey().getStartZ() - camera.z);
-            float low = (float) (chunk.getValue()[0] - 1 - camera.y);
-            float high = (float) (chunk.getValue()[1] + 2 - camera.y);
-            Glow.box(matrices, out, x, low, z, x + 16f, high, z + 16f, 0xFF2020, pulse);
-        }
-    }
+            this.tick = 0;
+            class_1923 center = mc.field_1724.method_31476();
+            int radius = (Integer)mc.field_1690.method_42503().method_41753();
+            if (bypass) {
+               this.bypassScanned.removeIf((keyx) -> !inRange(keyx, center, radius) || !LevelUtil.isLoaded(level, class_1923.method_8325(keyx), class_1923.method_8332(keyx)));
+               this.bypassMarkers.keySet().removeIf((keyx) -> !this.bypassScanned.contains(keyx));
+
+               for(int x = center.field_9181 - radius; x <= center.field_9181 + radius; ++x) {
+                  for(int z = center.field_9180 - radius; z <= center.field_9180 + radius; ++z) {
+                     long key = class_1923.method_8331(x, z);
+                     if (LevelUtil.isLoaded(level, x, z) && !this.bypassScanned.contains(key)) {
+                        this.queue.add(new class_1923(x, z));
+                     }
+                  }
+               }
+            } else {
+               if (++this.sinceRefresh * 20 >= 600) {
+                  this.sinceRefresh = 0;
+                  this.lightScanned.clear();
+               }
+
+               this.hitsChanged |= this.chunkHits.keySet().removeIf((keyx) -> !inRange(keyx, center, radius) || !LevelUtil.isLoaded(level, class_1923.method_8325(keyx), class_1923.method_8332(keyx)));
+               this.lightScanned.removeIf((keyx) -> !inRange(keyx, center, radius));
+
+               for(int x = center.field_9181 - radius; x <= center.field_9181 + radius; ++x) {
+                  for(int z = center.field_9180 - radius; z <= center.field_9180 + radius; ++z) {
+                     if (LevelUtil.isLoaded(level, x, z) && !this.lightScanned.contains(class_1923.method_8331(x, z))) {
+                        this.queue.add(new class_1923(x, z));
+                     }
+                  }
+               }
+            }
+         }
+
+         boolean optimized = PerformanceModule.optimizationsEnabled();
+         long started = System.nanoTime();
+         long deadline = optimized ? PerformanceBudget.acquire(2000000L) : started + 2000000L;
+
+         while(!this.queue.isEmpty() && System.nanoTime() < deadline) {
+            class_1923 pos = (class_1923)this.queue.poll();
+            if (LevelUtil.isLoaded(level, pos.field_9181, pos.field_9180)) {
+               class_2818 chunk = level.method_8497(pos.field_9181, pos.field_9180);
+               if (bypass) {
+                  collectPaletteLeak(chunk, this.bypassMarkers);
+                  this.bypassScanned.add(pos.method_8324());
+               } else {
+                  this.chunkFound.clear();
+                  if (this.method.is("ANBS+ Scan")) {
+                     this.collectGlow(level, chunk, this.chunkFound);
+                  } else {
+                     AmethystLight.scanSources(level, chunk, (packed, light) -> this.chunkFound.add(packed));
+                  }
+
+                  long key = pos.method_8324();
+                  long[] previous = (long[])this.chunkHits.get(key);
+                  long[] now = this.chunkFound.toLongArray();
+                  if (previous != null && now.length < previous.length) {
+                     this.lightScanned.add(key);
+                  } else {
+                     if (now.length == 0) {
+                        if (this.chunkHits.remove(key) != null) {
+                           this.hitsChanged = true;
+                        }
+                     } else if (previous == null || !Arrays.equals(previous, now)) {
+                        this.chunkHits.put(key, now);
+                        this.hitsChanged = true;
+                     }
+
+                     this.lightScanned.add(key);
+                  }
+               }
+            }
+         }
+
+         if (optimized) {
+            PerformanceBudget.record(started);
+         }
+
+         if (bypass) {
+            if (this.queue.isEmpty()) {
+               this.hits = markersToLongArray(this.bypassMarkers);
+            }
+         } else if (this.hitsChanged) {
+            this.hitsChanged = false;
+            this.found.clear();
+            ObjectIterator var22 = this.chunkHits.values().iterator();
+
+            while(var22.hasNext()) {
+               long[] chunkMarks = (long[])var22.next();
+
+               for(long mark : chunkMarks) {
+                  this.found.add(mark);
+               }
+            }
+
+            this.hits = this.found.toLongArray();
+         }
+
+      }
+   }
+
+   private void collectGlow(class_638 level, class_2818 chunk, LongOpenHashSet out) {
+      this.glowCells.clear();
+      GeodeGlowScan var10000 = this.glow;
+      LongArrayList var10003 = this.glowCells;
+      Objects.requireNonNull(var10003);
+      if (var10000.scan(level, chunk, var10003::add) >= this.minCells.getInt()) {
+         int marks = Math.min(this.glowCells.size(), 200);
+
+         for(int i = 0; i < marks; ++i) {
+            out.add(this.glowCells.getLong(i));
+         }
+
+      }
+   }
+
+   private static boolean inRange(long chunkKey, class_1923 center, int radius) {
+      int x = class_1923.method_8325(chunkKey);
+      int z = class_1923.method_8332(chunkKey);
+      return Math.abs(x - center.field_9181) <= radius && Math.abs(z - center.field_9180) <= radius;
+   }
+
+   private static long[] markersToLongArray(Long2ObjectOpenHashMap<class_2338> markers) {
+      long[] out = new long[markers.size()];
+      int i = 0;
+
+      class_2338 marker;
+      for(ObjectIterator var3 = markers.values().iterator(); var3.hasNext(); out[i++] = marker.method_10063()) {
+         marker = (class_2338)var3.next();
+      }
+
+      return out;
+   }
+
+   @EventHandler
+   public void onPacketApplied(PacketAppliedEvent event) {
+      if (!this.method.is("Bypass")) {
+         class_2596 var6 = event.packet;
+         if (var6 instanceof class_2672) {
+            class_2672 chunk = (class_2672)var6;
+            this.dirtyAround(chunk.method_11523(), chunk.method_11524());
+         } else {
+            var6 = event.packet;
+            if (var6 instanceof class_2676) {
+               class_2676 light = (class_2676)var6;
+               this.dirtyAround(light.method_11558(), light.method_11554());
+            } else {
+               var6 = event.packet;
+               if (var6 instanceof class_2626) {
+                  class_2626 update = (class_2626)var6;
+                  this.dirtyAround(update.method_11309().method_10263() >> 4, update.method_11309().method_10260() >> 4);
+               } else {
+                  var6 = event.packet;
+                  if (var6 instanceof class_2637) {
+                     class_2637 sectionUpdate = (class_2637)var6;
+                     sectionUpdate.method_30621((pos, state) -> this.dirtyAround(pos.method_10263() >> 4, pos.method_10260() >> 4));
+                  }
+               }
+            }
+         }
+
+      } else {
+         class_2596 sectionUpdate = event.packet;
+         if (sectionUpdate instanceof class_2672) {
+            class_2672 chunk = (class_2672)sectionUpdate;
+            this.dirtyBypassChunk(chunk.method_11523(), chunk.method_11524());
+         } else {
+            sectionUpdate = event.packet;
+            if (sectionUpdate instanceof class_2626) {
+               class_2626 update = (class_2626)sectionUpdate;
+               this.dirtyBypassChunk(update.method_11309().method_10263() >> 4, update.method_11309().method_10260() >> 4);
+            } else {
+               sectionUpdate = event.packet;
+               if (sectionUpdate instanceof class_2637) {
+                  class_2637 sectionUpdate = (class_2637)sectionUpdate;
+                  sectionUpdate.method_30621((pos, state) -> this.dirtyBypassChunk(pos.method_10263() >> 4, pos.method_10260() >> 4));
+               }
+            }
+         }
+
+      }
+   }
+
+   private void dirtyAround(int chunkX, int chunkZ) {
+      for(int dx = -1; dx <= 1; ++dx) {
+         for(int dz = -1; dz <= 1; ++dz) {
+            this.lightScanned.remove(class_1923.method_8331(chunkX + dx, chunkZ + dz));
+         }
+      }
+
+   }
+
+   private void dirtyBypassChunk(int chunkX, int chunkZ) {
+      long key = class_1923.method_8331(chunkX, chunkZ);
+      if (this.bypassScanned.remove(key)) {
+         this.bypassMarkers.remove(key);
+      }
+
+   }
+
+   private static void collectPaletteLeak(class_2818 chunk, Long2ObjectOpenHashMap<class_2338> out) {
+      class_2826[] sections = chunk.method_12006();
+      int minSectionY = chunk.method_32891();
+      class_1923 pos = chunk.method_12004();
+
+      for(int i = 0; i < sections.length; ++i) {
+         class_2826 section = sections[i];
+         if (section != null) {
+            class_2841<class_2680> states = section.method_12265();
+            if (!states.method_19526((state) -> false) && states.method_19526(AmethystBypassModule::isBud)) {
+               int baseY = (minSectionY + i) * 16;
+               class_2338 marker = pickMarker(chunk, section, baseY, pos);
+               out.put(pos.method_8324(), marker != null ? marker : new class_2338(pos.method_8326() + 8, baseY + 8, pos.method_8328() + 8));
+               return;
+            }
+         }
+      }
+
+   }
+
+   private static class_2338 pickMarker(class_2818 chunk, class_2826 section, int baseY, class_1923 pos) {
+      class_2338.class_2339 neighbour = new class_2338.class_2339();
+      class_2338 best = null;
+      int bestScore = Integer.MAX_VALUE;
+
+      for(int y = 0; y < 16; ++y) {
+         int worldY = baseY + y;
+
+         for(int z = 0; z < 16; ++z) {
+            for(int x = 0; x < 16; ++x) {
+               if (section.method_12254(x, y, z).method_26215()) {
+                  int worldX = pos.method_8326() + x;
+                  int worldZ = pos.method_8328() + z;
+                  boolean touchesGeode = false;
+
+                  for(class_2350 direction : class_2350.values()) {
+                     int nx = worldX + direction.method_10148();
+                     int nz = worldZ + direction.method_10165();
+                     if (nx >> 4 == pos.field_9181 && nz >> 4 == pos.field_9180) {
+                        neighbour.method_10103(nx, worldY + direction.method_10164(), nz);
+                        class_2248 block = chunk.method_8320(neighbour).method_26204();
+                        if (block == class_2246.field_27159 || block == class_2246.field_27160) {
+                           touchesGeode = true;
+                           break;
+                        }
+                     }
+                  }
+
+                  if (touchesGeode) {
+                     int score = scatter(worldX, worldY, worldZ);
+                     if (score < bestScore) {
+                        bestScore = score;
+                        best = new class_2338(worldX, worldY, worldZ);
+                     }
+                  }
+               }
+            }
+         }
+      }
+
+      return best;
+   }
+
+   static int scatter(int x, int y, int z) {
+      long h = (long)x * -7046029254386353131L ^ (long)y * -4417276706812531889L ^ (long)z * 1609587929392839161L;
+      h ^= h >>> 29;
+      h *= -4658895280553007687L;
+      h ^= h >>> 32;
+      return Math.floorMod(h, 100);
+   }
+
+   private static boolean isBud(class_2680 state) {
+      class_2248 block = state.method_26204();
+      return block == class_2246.field_27164 || block == class_2246.field_27163 || block == class_2246.field_27162;
+   }
+
+   private static boolean isGeode(class_2680 state) {
+      return state.method_27852(class_2246.field_27159) || state.method_27852(class_2246.field_27160);
+   }
+
+   @EventHandler
+   public void onRender3D(Render3DEvent event) {
+      class_638 level = class_310.method_1551().field_1687;
+      long[] current = this.hits;
+      if (level != null && current.length != 0) {
+         class_12179 style = class_12179.method_75537(-3636481, 1.5F, -3636481);
+         boolean drawTracers = this.tracer.get();
+
+         for(long packed : current) {
+            class_2338 pos = class_2338.method_10092(packed);
+            if (LevelUtil.isLoaded(level, pos.method_10263() >> 4, pos.method_10260() >> 4)) {
+               class_238 box = new class_238(pos);
+               if (event.frustum == null || event.frustum.method_23093(box)) {
+                  class_12180.method_75541(box, style).method_75533();
+               }
+
+               if (drawTracers) {
+                  TracerEngine.draw(class_243.method_24953(pos), -3636481);
+               }
+            }
+         }
+
+      }
+   }
 }
