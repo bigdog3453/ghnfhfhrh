@@ -74,8 +74,9 @@ public class BigDog implements ClientModInitializer {
                 ctx.fill(x, y + 3, x + 1, y + 7, c);
             }
             if (mc.currentScreen != null || mc.options.hudHidden) return;
+            Intro.render(ctx, mc);
             // Top bar and a list of enabled modules
-            String info = "BigDog Visuals  |  " + mc.getCurrentFps() + " fps";
+            String info = "BigDog Client  |  " + mc.getCurrentFps() + " fps";
             int iw = mc.textRenderer.getWidth(info);
             ctx.fill(w / 2 - iw / 2 - 6, 4, w / 2 + iw / 2 + 6, 18, 0xCC11131A);
             ctx.drawCenteredTextWithShadow(mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
@@ -108,6 +109,7 @@ public class BigDog implements ClientModInitializer {
             Effects.zoomHeld = zoomKey.isPressed() && client.currentScreen == null;
             Effects.tick(client);
             PostFx.tick(client);
+            Intro.tick(client);
             ClusterHighlight.tick(client);
             if (client.player == null) return;
             boolean onGround = client.player.isOnGround();
