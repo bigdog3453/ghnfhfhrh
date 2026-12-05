@@ -27,9 +27,9 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static final int W = 140, ROW = 15, GAP = 6, PER_COLUMN = 10;
+    private static final int W = 134, ROW = 15, GAP = 5, PER_COLUMN = 10, COLUMNS = 3;
 
-    private int left(int column) { return width / 2 - W - GAP / 2 + column * (W + GAP); }
+    private int left(int column) { return width / 2 - (COLUMNS * W + (COLUMNS - 1) * GAP) / 2 + column * (W + GAP); }
 
     private int top() { return Math.max(2, (height - ROW * (PER_COLUMN + 1)) / 2); }
 
@@ -37,7 +37,7 @@ public class MenuScreen extends Screen {
         if (my < top() + ROW) return -1;
         int row = (int) ((my - top() - ROW) / ROW);
         if (row >= PER_COLUMN) return -1;
-        for (int column = 0; column < 2; column++) {
+        for (int column = 0; column < COLUMNS; column++) {
             if (mx >= left(column) && mx < left(column) + W) {
                 int i = column * PER_COLUMN + row;
                 return i < Modules.ALL.size() ? i : -1;
@@ -50,10 +50,10 @@ public class MenuScreen extends Screen {
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
         int y = top();
-        for (int column = 0; column < 2; column++) {
+        for (int column = 0; column < COLUMNS; column++) {
             int x = left(column);
             ctx.fill(x, y, x + W, y + ROW * (PER_COLUMN + 1) + 2, 0xF0161922);
-            ctx.drawTextWithShadow(textRenderer, column == 0 ? "Visuals" : "More", x + 8, y + 4, 0xFFFFFFFF);
+            ctx.drawTextWithShadow(textRenderer, column == 0 ? "Visuals" : column == 1 ? "More" : "Effects", x + 8, y + 4, 0xFFFFFFFF);
         }
         int hover = rowAt(mx, my);
         for (int i = 0; i < Modules.ALL.size(); i++) {

@@ -12,3 +12,6 @@ Custom sky: net/anubis/client/module/impl/render/*.class and assets/anubis/shade
 unmodified files from Anubis Client 1.0 by 4ldenz (GPL-3.0-only). Decompiled source is in
 anubis_source/. Full project: https://github.com/4ldenz/Anubis-client
 Added to BigDog Visuals on 2026-12-05.
+
+Color Grading, Hand Aura and Custom Glint: drawing classes and shaders from Anubis Client
+by 4ldenz (GPL-3.0-only), source in anubis_source/. Motion blur is BigDog's own code.

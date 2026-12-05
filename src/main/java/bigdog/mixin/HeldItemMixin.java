@@ -14,7 +14,9 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Arm;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,7 +24,11 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HeldItemRenderer.class)
-public class HeldItemMixin {
+public abstract class HeldItemMixin {
+    @Shadow
+    private void renderArmHoldingItem(MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
+                                      float equipProgress, float swingProgress, Arm arm) {}
+
     // Changes only what is drawn, never the real item
     @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), argsOnly = true)
     private ItemStack bigdog$skin(ItemStack stack, @Local(argsOnly = true) AbstractClientPlayerEntity player,
@@ -43,10 +49,21 @@ public class HeldItemMixin {
     @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), ordinal = 2, argsOnly = true)
     private float bigdog$pose(float swing, @Local(argsOnly = true) MatrixStack matrices,
                               @Local(argsOnly = true) Hand hand,
-                              @Local(argsOnly = true) ItemStack item) {
+                              @Local(argsOnly = true) ItemStack item,
+                              @Local(argsOnly = true) AbstractClientPlayerEntity player,
+                              @Local(argsOnly = true) OrderedRenderCommandQueue queue,
+                              @Local(argsOnly = true) int light,
+                              @Local(argsOnly = true, ordinal = 3) float equip) {
         matrices.push();
         float result = swing;
         if (Effects.hand > 0) bigdog$handPose(matrices, hand);
+        // 3D Hand: your own arm behind the held item
+        if (BigDog.hand3d && !item.isEmpty() && !item.contains(DataComponentTypes.MAP_ID) && !player.isInvisible()) {
+            Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+            matrices.push();
+            renderArmHoldingItem(matrices, queue, light, equip, swing, arm);
+            matrices.pop();
+        }
         if (BigDog.swing == 2) result = swing * swing * (3 - 2 * swing);
         if (BigDog.swing >= 3 && hand == Hand.MAIN_HAND && !item.isEmpty()) {
             if (swing > 0f && swing < 1f) bigdog$style(matrices, swing);

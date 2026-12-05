@@ -19,7 +19,7 @@ public class Modules {
         toggle("Fullbright", () -> BigDog.fullbright, () -> BigDog.fullbright = !BigDog.fullbright),
         toggle("Custom Crosshair", () -> BigDog.crosshair, () -> BigDog.crosshair = !BigDog.crosshair),
         toggle("Damage Tint", () -> BigDog.tint, () -> BigDog.tint = !BigDog.tint),
-        choice("Hit Particles", () -> BigDog.PARTICLE_NAMES[BigDog.particle], () -> BigDog.particle > 0,
+        choice("Hit Effects", () -> BigDog.PARTICLE_NAMES[BigDog.particle], () -> BigDog.particle > 0,
                 () -> BigDog.particle = (BigDog.particle + 1) % BigDog.PARTICLE_NAMES.length),
         toggle("Jump Circles", () -> BigDog.jumpCircles, () -> BigDog.jumpCircles = !BigDog.jumpCircles),
         choice("Swing Animation", () -> BigDog.SWING_NAMES[BigDog.swing], () -> BigDog.swing > 0,
@@ -44,6 +44,20 @@ public class Modules {
         choice("Sky Colours", () -> Sky.THEME_NAMES[Sky.theme], () -> Sky.theme > 0,
                 () -> Sky.theme = (Sky.theme + 1) % Sky.THEME_NAMES.length),
         choice("Sky", () -> Sky.SHADER_NAMES[Sky.shader], () -> Sky.shader > 0,
-                () -> Sky.shader = (Sky.shader + 1) % Sky.SHADER_NAMES.length)
+                () -> Sky.shader = (Sky.shader + 1) % Sky.SHADER_NAMES.length),
+        choice("Motion Blur", () -> MotionBlur.NAMES[MotionBlur.level], () -> MotionBlur.level > 0,
+                () -> MotionBlur.level = (MotionBlur.level + 1) % MotionBlur.NAMES.length),
+        choice("Color Grading", () -> PostFx.GRADE_NAMES[PostFx.grade], () -> PostFx.grade > 0,
+                () -> PostFx.grade = (PostFx.grade + 1) % PostFx.GRADE_NAMES.length),
+        choice("Hand Aura", () -> PostFx.AURA_NAMES[PostFx.aura], () -> PostFx.aura > 0,
+                () -> PostFx.aura = (PostFx.aura + 1) % PostFx.AURA_NAMES.length),
+        toggle("3D Hand", () -> BigDog.hand3d, () -> BigDog.hand3d = !BigDog.hand3d),
+        choice("Custom Glint", () -> PostFx.GLINT_NAMES[PostFx.glint], () -> PostFx.glint > 0,
+                () -> PostFx.glint = (PostFx.glint + 1) % PostFx.GLINT_NAMES.length),
+        choice("Glint Speed", () -> PostFx.SPEED_NAMES[PostFx.speed], () -> PostFx.speed > 0,
+                () -> PostFx.speed = (PostFx.speed + 1) % PostFx.SPEED_NAMES.length),
+        choice("Glint Size", () -> PostFx.SIZE_NAMES[PostFx.size], () -> PostFx.size > 0,
+                () -> PostFx.size = (PostFx.size + 1) % PostFx.SIZE_NAMES.length),
+        toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow)
     );
 }

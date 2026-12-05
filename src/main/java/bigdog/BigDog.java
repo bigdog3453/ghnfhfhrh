@@ -8,10 +8,8 @@ import net.minecraft.util.Identifier;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.entity.Entity;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.Box;
@@ -28,10 +26,10 @@ import net.minecraft.entity.effect.StatusEffects;
 import org.lwjgl.glfw.GLFW;
 
 public class BigDog implements ClientModInitializer {
-    public static final String[] PARTICLE_NAMES = {"Off", "Crit", "Magic Crit", "Spark", "Flame", "Soul Flame",
-            "End Rod", "Totem", "Heart", "Dust", "Sakura"};
+    public static final String[] PARTICLE_NAMES = {"Off", "Stars", "Hearts", "Fire", "Sakura", "Lightning", "Cubes"};
     public static int particle = 1;
     public static boolean fullbright = false;
+    public static boolean cosmeticGlow = true, hand3d = false;
     public static final String[] SWING_NAMES = {"Normal", "Slow", "Smooth", "Slash", "Chop", "Hook", "Double Tap", "Push"};
     public static int swing = 0;
     public static final String[] WEAPON_NAMES = {"Normal", "Katana", "Reaper Scythe", "Greatsword", "Dual Blades"};
@@ -93,6 +91,9 @@ public class BigDog implements ClientModInitializer {
             if (type == EntityType.PLAYER) helper.register(CosmeticsFeature.create(renderer));
         });
 
+        WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> Effects.render(context.matrices(),
+                context.consumers(), context.worldState().cameraRenderState.pos));
+
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClient() && particle > 0 && !player.isSpectator()) burst(entity);
             return ActionResult.PASS;
@@ -104,6 +105,7 @@ public class BigDog implements ClientModInitializer {
             if (inspect > 0) inspect--;
             Effects.zoomHeld = zoomKey.isPressed() && client.currentScreen == null;
             Effects.tick(client);
+            PostFx.tick(client);
             if (client.player == null) return;
             boolean onGround = client.player.isOnGround();
             if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0) {
@@ -122,25 +124,22 @@ public class BigDog implements ClientModInitializer {
 
     }
 
-    // Hit particle burst ported from Anubis Client (4ldenz, GPL-3.0-only)
+    // Hit burst movement ported from Anubis Client (4ldenz, GPL-3.0-only)
     private static void burst(Entity target) {
         MinecraftClient mc = MinecraftClient.getInstance();
         ClientWorld world = mc.world;
         if (world == null || mc.player == null || !(target instanceof LivingEntity)) return;
 
-        ParticleEffect type;
-        double speed, jitter;
+        int shape, colour;
+        double speed, gravity;
+        float size;
         switch (particle) {
-            case 1 -> { type = ParticleTypes.CRIT; speed = 0.8; jitter = 0.1; }
-            case 2 -> { type = ParticleTypes.ENCHANTED_HIT; speed = 0.8; jitter = 0.1; }
-            case 3 -> { type = ParticleTypes.ELECTRIC_SPARK; speed = 0.16; jitter = 0.1; }
-            case 4 -> { type = ParticleTypes.FLAME; speed = 0.035; jitter = 0.12; }
-            case 5 -> { type = ParticleTypes.SOUL_FIRE_FLAME; speed = 0.035; jitter = 0.12; }
-            case 6 -> { type = ParticleTypes.END_ROD; speed = 0.09; jitter = 0.1; }
-            case 7 -> { type = ParticleTypes.TOTEM_OF_UNDYING; speed = 0.45; jitter = 0.1; }
-            case 8 -> { type = ParticleTypes.HEART; speed = 0; jitter = 0.35; }
-            case 9 -> { type = new DustParticleEffect(0x9D4EDD, 1.0f); speed = 1.0; jitter = 0.3; }
-            default -> { type = ParticleTypes.CHERRY_LEAVES; speed = 0.1; jitter = 0.3; }
+            case 1 -> { shape = Glow.STAR; colour = 0xFFD84A; speed = 4.0; gravity = 7; size = 0.28f; }
+            case 2 -> { shape = Glow.HEART; colour = 0xFF3D6E; speed = 1.6; gravity = -1; size = 0.28f; }
+            case 3 -> { shape = Glow.FLAME; colour = 0xFF7A1F; speed = 2.0; gravity = -3; size = 0.26f; }
+            case 4 -> { shape = Glow.SAKURA; colour = 0xFF8FC8; speed = 2.4; gravity = 3; size = 0.26f; }
+            case 5 -> { shape = Glow.BOLT; colour = 0x8FD8FF; speed = 5.0; gravity = 0; size = 0.34f; }
+            default -> { shape = Glow.CUBE; colour = 0xB45CFF; speed = 4.5; gravity = 12; size = 0.1f; }
         }
 
         // Where the hit landed
@@ -163,11 +162,9 @@ public class BigDog implements ClientModInitializer {
             Vec3d random = new Vec3d(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize();
             Vec3d dir = out.multiply(0.8).add(random).add(0, 0.25, 0).normalize();
             double v = speed * (0.6 + 0.4 * r.nextDouble());
-            world.addParticleClient(type,
-                    from.x + r.nextGaussian() * jitter,
-                    from.y + r.nextGaussian() * jitter,
-                    from.z + r.nextGaussian() * jitter,
-                    dir.x * v, dir.y * v, dir.z * v);
+            Glow.add(shape, colour,
+                    from.x + r.nextGaussian() * 0.1, from.y + r.nextGaussian() * 0.1, from.z + r.nextGaussian() * 0.1,
+                    dir.x * v, dir.y * v, dir.z * v, gravity, size, 500 + r.nextInt(300));
         }
     }
 }

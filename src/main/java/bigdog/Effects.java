@@ -5,18 +5,18 @@ import java.util.List;
 import java.util.Random;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 // Effects adapted from Anubis Client by 4ldenz (GPL-3.0-only): jump circle timing,
 // floating relic movement and colours, zoom easing and hand pose pivot.
-// Redrawn here with vanilla particles.
+// Redrawn here as solid glowing shapes.
 public class Effects {
     public static final String[] RELIC_NAMES = {"Off", "Comet", "Fireball", "Rainbow", "Neon", "Electric", "Sakura", "Void"};
     public static int relics = 0;
@@ -40,19 +40,15 @@ public class Effects {
         RINGS.add(new Ring(x, y + 0.05, z, System.currentTimeMillis()));
     }
 
-    private static void rings(ClientWorld world) {
+    private static void rings(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
         long now = System.currentTimeMillis();
-        RINGS.removeIf(r -> now - r.born() >= 500);
+        RINGS.removeIf(r -> now - r.born() >= 900);
         for (Ring ring : RINGS) {
-            float t = (now - ring.born()) / 500f;
+            float t = (now - ring.born()) / 900f;
             float open = 1f - (1f - t) * (1f - t) * (1f - t);
-            double radius = 1.2 * (0.18 + 0.82 * open);
-            ParticleEffect dust = new DustParticleEffect(t < 0.4f ? 0xE9C4FF : 0x9D4EDD, 0.7f * (1f - t) + 0.25f);
-            for (int i = 0; i < 40; i++) {
-                double a = i * Math.PI * 2 / 40;
-                world.addParticleClient(dust, ring.x() + Math.cos(a) * radius, ring.y(),
-                        ring.z() + Math.sin(a) * radius, 0, 0, 0);
-            }
+            float radius = 1.2f * (0.18f + 0.82f * open);
+            Glow.ring(matrices, out, ring.x() - camera.x, ring.y() - camera.y, ring.z() - camera.z,
+                    radius, 0.05f, 0.18f * (1f - 0.35f * t), 0xB45CFF, (1f - t) * (1f - t));
         }
     }
 
@@ -65,6 +61,8 @@ public class Effects {
     private static final double[] LIFT = new double[COUNT];
     private static boolean placed = false;
     private static int age = 0;
+    private static final double[][] PREV = new double[COUNT][3];
+    private static long lastTickNanos = 0;
 
     private static void place(int i, ClientPlayerEntity p) {
         double a = RANDOM.nextDouble() * Math.PI * 2;
@@ -76,6 +74,7 @@ public class Effects {
         VEL[i][0] = -Math.sin(a) * 0.03;
         VEL[i][1] = 0.14 + 0.08 * RANDOM.nextDouble();
         VEL[i][2] = Math.cos(a) * 0.03;
+        System.arraycopy(POS[i], 0, PREV[i], 0, 3);
     }
 
     private static void orbs(ClientWorld world, ClientPlayerEntity p) {
@@ -98,30 +97,43 @@ public class Effects {
             v[1] -= 0.016;
             double sink = hover - x[1];
             if (sink > 0) v[1] += Math.min(sink, 1.5) * 0.045;
-            double ox = x[0], oy = x[1], oz = x[2];
             for (int k = 0; k < 3; k++) {
+                PREV[i][k] = x[k];
                 v[k] = MathHelper.clamp(v[k] * 0.982, -0.9, 0.9);
                 x[k] += v[k];
-            }
-            for (int s = 0; s < 3; s++) {
-                double f = s / 3.0;
-                world.addParticleClient(relicParticle(i),
-                        MathHelper.lerp(f, ox, x[0]), MathHelper.lerp(f, oy, x[1]), MathHelper.lerp(f, oz, x[2]),
-                        0, 0, 0);
             }
         }
         placed = true;
     }
 
-    private static ParticleEffect relicParticle(int i) {
+    // shape and colour of each orb style
+    private static void drawOrbs(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
+        float part = Math.min(1f, (System.nanoTime() - lastTickNanos) / 5.0e7f);
+        float spin = (System.currentTimeMillis() % 3600L) / 10f;
+        for (int i = 0; i < COUNT; i++) {
+            int shape = switch (relics) {
+                case 2 -> Glow.FLAME;
+                case 5 -> Glow.BOLT;
+                case 6 -> Glow.SAKURA;
+                default -> Glow.CUBE;
+            };
+            Glow.shape(matrices, out,
+                    MathHelper.lerp(part, PREV[i][0], POS[i][0]) - camera.x,
+                    MathHelper.lerp(part, PREV[i][1], POS[i][1]) - camera.y,
+                    MathHelper.lerp(part, PREV[i][2], POS[i][2]) - camera.z,
+                    shape, shape == Glow.CUBE ? 0.14f : 0.3f, spin + i * 60f, relicColour(i), 1f);
+        }
+    }
+
+    private static int relicColour(int i) {
         return switch (relics) {
-            case 1 -> new DustParticleEffect(0x8FC6FF, 0.9f);
-            case 2 -> ParticleTypes.FLAME;
-            case 3 -> new DustParticleEffect(MathHelper.hsvToRgb(((age * 0.02f) + i / (float) COUNT) % 1f, 0.85f, 1f), 0.9f);
-            case 4 -> new DustParticleEffect(i % 2 == 0 ? 0xFF42D2 : 0x3FF0FF, 0.9f);
-            case 5 -> ParticleTypes.ELECTRIC_SPARK;
-            case 6 -> ParticleTypes.CHERRY_LEAVES;
-            default -> new DustParticleEffect(i % 2 == 0 ? 0xBE52FF : 0x2A1050, 1.1f);
+            case 1 -> 0x6FB4FF;
+            case 2 -> 0xFF7A1F;
+            case 3 -> MathHelper.hsvToRgb(((age * 0.02f) + i / (float) COUNT) % 1f, 0.85f, 1f);
+            case 4 -> i % 2 == 0 ? 0xFF42D2 : 0x3FF0FF;
+            case 5 -> 0xFFE94A;
+            case 6 -> 0xFF8FC8;
+            default -> i % 2 == 0 ? 0xBE52FF : 0x6A2FD0;
         };
     }
 
@@ -130,21 +142,20 @@ public class Effects {
         for (Entity e : world.getEntities()) {
             if (!(e instanceof ProjectileEntity) || e.getVelocity().lengthSquared() < 0.05
                     || e.squaredDistanceTo(p) > 6400) continue;
-            for (int i = 0; i < 2; i++) {
-                world.addParticleClient(ParticleTypes.END_ROD, e.getX() + jitter(0.06), e.getY() + jitter(0.06),
-                        e.getZ() + jitter(0.06), 0, 0, 0);
+            Vec3d to = e.getLerpedPos(1f), from = e.getLerpedPos(0f);
+            for (int i = 0; i < 3; i++) {
+                double f = i / 3.0;
+                Glow.add(Glow.CUBE, 0x8FD0FF, MathHelper.lerp(f, from.x, to.x),
+                        MathHelper.lerp(f, from.y, to.y) + 0.1, MathHelper.lerp(f, from.z, to.z),
+                        0, 0, 0, 0, 0.1f, 450);
             }
         }
         Vec3d v = p.getVelocity();
         double speed = Math.sqrt(v.x * v.x + v.z * v.z);
         if (p.isOnGround() && !p.isSpectator() && !p.isTouchingWater() && speed > 0.07) {
-            int count = p.isSprinting() ? 3 : 2;
-            for (int i = 0; i < count; i++) {
-                double back = 0.2 + 0.3 * RANDOM.nextDouble();
-                world.addParticleClient(new DustParticleEffect(0xE0B060, 0.6f),
-                        p.getX() - v.x / speed * back + jitter(0.22), p.getY() + 0.05,
-                        p.getZ() - v.z / speed * back + jitter(0.22), 0, 0, 0);
-            }
+            double back = 0.2 + 0.3 * RANDOM.nextDouble();
+            Glow.add(Glow.CUBE, 0xE0A040, p.getX() - v.x / speed * back + jitter(0.22), p.getY() + 0.06,
+                    p.getZ() - v.z / speed * back + jitter(0.22), 0, 0.35, 0, 0, 0.07f, 600);
         }
     }
 
@@ -156,13 +167,21 @@ public class Effects {
         if (mc.world != lastWorld) {
             lastWorld = mc.world;
             RINGS.clear();
+            Glow.clear();
             placed = false;
         }
         if (mc.world == null || mc.player == null || mc.isPaused()) return;
-        rings(mc.world);
+        lastTickNanos = System.nanoTime();
         if (relics > 0) orbs(mc.world, mc.player);
         else placed = false;
         if (trails) trails(mc.world, mc.player);
+    }
+
+    public static void render(MatrixStack matrices, VertexConsumerProvider consumers, Vec3d camera) {
+        VertexConsumer out = consumers.getBuffer(Glow.layer());
+        rings(matrices, out, camera);
+        if (relics > 0 && placed) drawOrbs(matrices, out, camera);
+        Glow.render(matrices, out, camera);
     }
 
     // ---- Zoom and custom FOV ----

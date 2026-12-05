@@ -59,9 +59,12 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
     }
 
     private static void draw(ModelPart part, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, String colour) {
-        queue.submitModelPart(part, matrices,
-                RenderLayers.entityCutoutNoCull(Identifier.of("bigdogvisuals", "textures/entity/" + colour + ".png")),
-                light, OverlayTexture.DEFAULT_UV, null);
+        Identifier texture = Identifier.of("bigdogvisuals", "textures/entity/" + colour + ".png");
+        queue.submitModelPart(part, matrices, RenderLayers.entityCutoutNoCull(texture),
+                BigDog.cosmeticGlow ? 0xF000F0 : light, OverlayTexture.DEFAULT_UV, null);
+        if (BigDog.cosmeticGlow) {
+            queue.submitModelPart(part, matrices, RenderLayers.eyes(texture), 0xF000F0, OverlayTexture.DEFAULT_UV, null);
+        }
     }
 
     @Override
