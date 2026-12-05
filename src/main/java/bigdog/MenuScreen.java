@@ -39,7 +39,7 @@ public class MenuScreen extends Screen {
     }
 
     // Shrinks the whole menu on small windows
-    private float zoom() { return Math.min(1f, Math.min(width / (TOTAL_W + 12f), height / (TOTAL_H + 12f))); }
+    private float zoom() { return Math.min(0.72f, Math.min(width / (TOTAL_W + 12f), height / (TOTAL_H + 12f))); }
     private float originX() { return (width - TOTAL_W * zoom()) / 2f; }
     private float originY() { return (height - TOTAL_H * zoom()) / 2f; }
 
