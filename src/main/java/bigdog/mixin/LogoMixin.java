@@ -16,7 +16,7 @@ public class LogoMixin {
     @Inject(method = "draw(Lnet/minecraft/client/gui/DrawContext;IFI)V", at = @At("HEAD"), cancellable = true)
     private void bigdog$logo(DrawContext context, int screenWidth, float alpha, int y, CallbackInfo ci) {
         if (!(MinecraftClient.getInstance().currentScreen instanceof TitleScreen)) return;
-        Intro.render(context, screenWidth, alpha);
+        Intro.title(context, screenWidth, alpha);
         ci.cancel();
     }
 }

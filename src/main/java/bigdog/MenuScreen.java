@@ -25,6 +25,11 @@ public class MenuScreen extends Screen {
     private static final int W = 148, ROW = 17, GAP = 8, HEAD = 22, TITLE = 30;
     private static final int TOTAL_W = W * 3 + GAP * 2, TOTAL_H = TITLE + HEAD + ROW * 10 + 6;
 
+    // Where each panel is, whether it is folded away, and which is in front
+    private static final Panels PANELS = new Panels(W + GAP, TITLE);
+    private int dragging = -1;
+    private float grabX, grabY;
+
     // 0..1 per module, for the sliding switches and hover glow
     private final Map<String, Float> lit = new HashMap<>();
     private final Map<String, Float> hovered = new HashMap<>();
@@ -108,23 +113,26 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().popMatrix();
         ctx.drawCenteredTextWithShadow(textRenderer, "Look different. Hit different.", TOTAL_W / 2, 20, 0xFF9D7BC8);
 
-        for (int column = 0; column < COLUMNS.length; column++) {
-            int x = column * (W + GAP);
+        for (int column : PANELS.order) {
+            int x = PANELS.x[column];
+            int rows = PANELS.folded[column] ? 0 : COLUMNS[column].length;
+            ctx.createNewRootLayer(); // so a panel in front covers the one behind
             // each panel slides up a little after the one before
             float own = Math.max(0f, Math.min(1f, ease * 1.4f - column * 0.2f));
-            int top = TITLE + (int) ((1f - own) * 24f);
-            int bottom = top + HEAD + ROW * 10 + 6;
+            int top = PANELS.y[column] + (int) ((1f - own) * 24f);
+            int bottom = top + HEAD + ROW * rows + (rows > 0 ? 4 : -3);
             glow(ctx, x, top, x + W, bottom, 0.8f * pulse * own);
             round(ctx, x, top, x + W, bottom, 0xF0120C1E);
             round(ctx, x, top, x + W, top + HEAD - 3, 0xFF2A1248);
             ctx.fill(x + 8, top + HEAD - 3, x + W - 8, top + HEAD - 2, alpha(0xB86BFF, pulse));
             ctx.drawCenteredTextWithShadow(textRenderer, TITLES[column], x + W / 2, top + 6, 0xFFFFFFFF);
+            ctx.drawTextWithShadow(textRenderer, PANELS.folded[column] ? "+" : "-", x + W - 12, top + 6, 0xFFC99BFF);
 
-            for (int i = 0; i < COLUMNS[column].length; i++) {
+            for (int i = 0; i < rows; i++) {
                 Modules.Module m = find(COLUMNS[column][i]);
                 if (m == null) continue;
                 int y = top + HEAD + i * ROW;
-                boolean over = lx >= x && lx < x + W && ly >= y && ly < y + ROW;
+                boolean over = column == panelAt(lx, ly) && ly >= y && ly < y + ROW;
                 float on = approach(lit, m.name(), m.on().getAsBoolean() ? 1f : 0f, step);
                 float hover = approach(hovered, m.name(), over ? 1f : 0f, step);
 
@@ -151,7 +159,21 @@ public class MenuScreen extends Screen {
                 }
             }
         }
+        ctx.drawCenteredTextWithShadow(textRenderer, "Drag a title to move it. Right-click a title to fold it.",
+                TOTAL_W / 2, TOTAL_H + 4, 0xFF7C6B99);
         ctx.getMatrices().popMatrix();
+    }
+
+    // The front-most panel under the mouse, or -1
+    private int panelAt(float x, float y) {
+        for (int i = PANELS.order.length - 1; i >= 0; i--) {
+            int c = PANELS.order[i];
+            int rows = PANELS.folded[c] ? 0 : COLUMNS[c].length;
+            if (x >= PANELS.x[c] && x < PANELS.x[c] + W && y >= PANELS.y[c] && y < PANELS.y[c] + HEAD + ROW * rows) {
+                return c;
+            }
+        }
+        return -1;
     }
 
     private static float approach(Map<String, Float> map, String key, float target, float step) {
@@ -165,18 +187,49 @@ public class MenuScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         float x = (float) (click.x() - originX()) / zoom();
         float y = (float) (click.y() - originY()) / zoom();
-        if (click.button() == 0 && x >= 0 && y >= TITLE + HEAD) {
-            int column = (int) (x / (W + GAP));
-            int row = (int) ((y - TITLE - HEAD) / ROW);
-            if (column < COLUMNS.length && x - column * (W + GAP) < W && row < COLUMNS[column].length) {
-                Modules.Module m = find(COLUMNS[column][row]);
-                if (m != null) {
-                    m.click().run();
-                    return true;
+        int column = panelAt(x, y);
+        if (column >= 0) {
+            PANELS.toFront(column);
+            if (y < PANELS.y[column] + HEAD) { // the title bar
+                if (click.button() == 1) {
+                    PANELS.folded[column] = !PANELS.folded[column];
+                    PANELS.save();
+                } else if (click.button() == 0) {
+                    dragging = column;
+                    grabX = x - PANELS.x[column];
+                    grabY = y - PANELS.y[column];
                 }
+                return true;
             }
+            int row = (int) ((y - PANELS.y[column] - HEAD) / ROW);
+            if (click.button() == 0 && !PANELS.folded[column] && row < COLUMNS[column].length) {
+                Modules.Module m = find(COLUMNS[column][row]);
+                if (m != null) m.click().run();
+            }
+            return true;
         }
         return super.mouseClicked(click, doubled);
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (dragging < 0) return super.mouseDragged(click, offsetX, offsetY);
+        float zoom = zoom();
+        float x = (float) (click.x() - originX()) / zoom - grabX;
+        float y = (float) (click.y() - originY()) / zoom - grabY;
+        // keep the title bar on screen
+        PANELS.x[dragging] = Math.round(Math.max(-originX() / zoom, Math.min((width - originX()) / zoom - W, x)));
+        PANELS.y[dragging] = Math.round(Math.max(-originY() / zoom, Math.min((height - originY()) / zoom - HEAD, y)));
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(Click click) {
+        if (dragging >= 0) {
+            dragging = -1;
+            PANELS.save();
+        }
+        return super.mouseReleased(click);
     }
 
     @Override

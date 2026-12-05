@@ -1,42 +1,109 @@
 package bigdog;
 
+import java.util.Random;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 
-// The "BigDog Client" circle on the main menu, in place of the Minecraft logo
+// The custom title screen: space background, BigDog Client name, and a start-up circle
 public final class Intro {
+    private static final Identifier SPACE = Identifier.of("bigdogvisuals", "textures/gui/space.png");
     private static final Identifier DISC = Identifier.of("bigdogvisuals", "textures/gui/intro_disc.png");
     private static final Identifier ARC = Identifier.of("bigdogvisuals", "textures/gui/intro_arc.png");
+    private static final long HOLD = 2500, FADE = 800;
+    private static long start = -1;
+    private static boolean finished = false;
 
-    public static void render(DrawContext ctx, int screenWidth, float fade) {
-        int a = (int) (Math.max(0f, Math.min(1f, fade)) * 255f);
-        if (a < 8) return;
+    private static int argb(int rgb, float alpha) {
+        return (int) (Math.max(0f, Math.min(1f, alpha)) * 255f) << 24 | (rgb & 0xFFFFFF);
+    }
+
+    private static void stars(DrawContext ctx, int width, int height, float alpha) {
+        Random r = new Random(19);
+        long t = Util.getMeasuringTimeMs();
+        for (int i = 0; i < 170; i++) {
+            int speed = 1 + r.nextInt(3);
+            int x = (int) ((r.nextInt(4000) + t * speed / 120) % Math.max(width, 1));
+            int y = r.nextInt(Math.max(height, 1));
+            float twinkle = 0.55f + 0.45f * (float) Math.sin(t / 350.0 + i * 1.7);
+            int size = i % 23 == 0 ? 2 : 1;
+            ctx.fill(x, y, x + size, y + size, argb(speed == 3 ? 0xFFFFFF : 0xC9A6FF, twinkle * alpha));
+        }
+    }
+
+    public static void background(DrawContext ctx) {
+        int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, SPACE, 0, 0, 0f, 0f, w, h, w, h);
+        stars(ctx, w, h, 1f);
+    }
+
+    // Big glowing name where the Minecraft logo was
+    public static void title(DrawContext ctx, int screenWidth, float fade) {
+        if (fade < 0.05f) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        // fits between the top of the window and the first button
-        int size = Math.max(64, Math.min(120, ctx.getScaledWindowHeight() / 4 + 52));
-        int tint = a << 24 | 0xFFFFFF;
-        float spin = (Util.getMeasuringTimeMs() % 1000000L) / 350f;
-        float text = size / 100f;
+        float pulse = 0.75f + 0.25f * (float) Math.sin(Util.getMeasuringTimeMs() / 500.0);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(screenWidth / 2f, 32f);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(4f, 4f);
+        int[][] offsets = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        for (int[] o : offsets) {
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(o[0] * 0.5f, o[1] * 0.5f);
+            ctx.drawText(mc.textRenderer, "BigDog Client",
+                    -mc.textRenderer.getWidth("BigDog Client") / 2, 0, argb(0x9D4EDD, 0.8f * pulse * fade), false);
+            ctx.getMatrices().popMatrix();
+        }
+        ctx.drawCenteredTextWithShadow(mc.textRenderer, "BigDog Client", 0, 0, argb(0xFFFFFF, fade));
+        ctx.getMatrices().popMatrix();
+        ctx.drawCenteredTextWithShadow(mc.textRenderer, "Look different. Hit different.", 0, 40, argb(0xD3B4FF, fade));
+        ctx.getMatrices().popMatrix();
+    }
+
+    public static boolean playing() { return !finished; }
+
+    // Drawn over the title screen once per launch
+    public static void splash(DrawContext ctx) {
+        if (finished) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        long now = Util.getMeasuringTimeMs();
+        // the clock starts when the game's own loading screen has gone
+        if (start < 0 && mc.getOverlay() == null) start = now;
+        long age = start < 0 ? 0 : now - start;
+        if (age >= HOLD + FADE) {
+            finished = true;
+            return;
+        }
+        float out = age <= HOLD ? 1f : 1f - (float) (age - HOLD) / FADE;
+        float in = Math.min(1f, age / 600f);
+        int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
+
+        ctx.createNewRootLayer(); // above the buttons and their text
+        ctx.fill(0, 0, w, h, argb(0x000000, out));
+        stars(ctx, w, h, out * 0.8f);
+
+        float alpha = in * out;
+        if (alpha < 0.05f) return;
+        int size = Math.min(180, h * 3 / 4);
+        float grow = 0.75f + 0.25f * (1f - (1f - in) * (1f - in) * (1f - in));
+        int tint = argb(0xFFFFFF, alpha);
 
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(screenWidth / 2f, size / 2f - 2f);
+        ctx.getMatrices().translate(w / 2f, h / 2f);
+        ctx.getMatrices().scale(grow, grow);
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DISC, -size / 2, -size / 2, 0f, 0f, size, size, size, size, tint);
-
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().rotate(spin);
+        ctx.getMatrices().rotate((now % 1000000L) / 220f);
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ARC, -size / 2, -size / 2, 0f, 0f, size, size, size, size, tint);
         ctx.getMatrices().popMatrix();
-
-        ctx.getMatrices().scale(text, text);
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(0f, -7f);
-        ctx.getMatrices().scale(1.6f, 1.6f);
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, "BigDog", 0, -2, a << 24 | 0xFFFFFF);
+        ctx.getMatrices().translate(0f, -11f);
+        ctx.getMatrices().scale(2.4f, 2.4f);
+        ctx.drawCenteredTextWithShadow(mc.textRenderer, "BigDog", 0, -2, argb(0xFFFFFF, alpha));
         ctx.getMatrices().popMatrix();
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, "CLIENT", 0, 5, a << 24 | 0xC99BFF);
+        ctx.drawCenteredTextWithShadow(mc.textRenderer, "C L I E N T", 0, 9, argb(0xC99BFF, alpha));
         ctx.getMatrices().popMatrix();
     }
 }
