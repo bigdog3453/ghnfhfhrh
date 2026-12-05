@@ -2,6 +2,7 @@ package bigdog.mixin;
 
 import bigdog.BigDog;
 import bigdog.Effects;
+import bigdog.HandArm;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -16,7 +17,6 @@ import net.minecraft.util.Arm;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,11 +24,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HeldItemRenderer.class)
-public abstract class HeldItemMixin {
-    @Shadow
-    private void renderArmHoldingItem(MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
-                                      float equipProgress, float swingProgress, Arm arm) {}
-
+public class HeldItemMixin {
     // Changes only what is drawn, never the real item
     @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), argsOnly = true)
     private ItemStack bigdog$skin(ItemStack stack, @Local(argsOnly = true) AbstractClientPlayerEntity player,
@@ -57,13 +53,6 @@ public abstract class HeldItemMixin {
         matrices.push();
         float result = swing;
         if (Effects.hand > 0) bigdog$handPose(matrices, hand);
-        // 3D Hand: your own arm behind the held item
-        if (BigDog.hand3d && !item.isEmpty() && !item.contains(DataComponentTypes.MAP_ID) && !player.isInvisible()) {
-            Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-            matrices.push();
-            renderArmHoldingItem(matrices, queue, light, equip, swing, arm);
-            matrices.pop();
-        }
         if (BigDog.swing == 2) result = swing * swing * (3 - 2 * swing);
         if (BigDog.swing >= 3 && hand == Hand.MAIN_HAND && !item.isEmpty()) {
             if (swing > 0f && swing < 1f) bigdog$style(matrices, swing);
@@ -77,13 +66,17 @@ public abstract class HeldItemMixin {
                 matrices.translate(-0.56f, 0.52f, 0.72f);
             }
         }
-        if (BigDog.inspect <= 0 || hand != Hand.MAIN_HAND) return result;
+        if (BigDog.inspect <= 0 || hand != Hand.MAIN_HAND) {
+            if (BigDog.hand3d) HandArm.render(matrices, queue, light, player, hand, item, result, equip);
+            return result;
+        }
         float done = 1f - (float) BigDog.inspect / BigDog.INSPECT_TICKS;
         float amount = (float) Math.sin(done * Math.PI);
         matrices.translate(0.56f - 0.25f * amount, -0.52f + 0.15f * amount, -0.72f);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(70f * amount));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-20f * amount));
         matrices.translate(-0.56f, 0.52f, 0.72f);
+        if (BigDog.hand3d) HandArm.render(matrices, queue, light, player, hand, item, result, equip);
         return result;
     }
 

@@ -182,6 +182,7 @@ public class Effects {
         rings(matrices, out, camera);
         if (relics > 0 && placed) drawOrbs(matrices, out, camera);
         Glow.render(matrices, out, camera);
+        ClusterHighlight.render(matrices, out, camera);
     }
 
     // ---- Zoom and custom FOV ----

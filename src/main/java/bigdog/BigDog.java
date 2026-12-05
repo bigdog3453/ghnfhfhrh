@@ -106,6 +106,7 @@ public class BigDog implements ClientModInitializer {
             Effects.zoomHeld = zoomKey.isPressed() && client.currentScreen == null;
             Effects.tick(client);
             PostFx.tick(client);
+            ClusterHighlight.tick(client);
             if (client.player == null) return;
             boolean onGround = client.player.isOnGround();
             if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0) {

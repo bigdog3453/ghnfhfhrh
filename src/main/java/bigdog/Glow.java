@@ -91,6 +91,27 @@ public final class Glow {
         }
     }
 
+    // Glowing edges around one block; x, y, z is its lowest corner
+    public static void outline(MatrixStack matrices, VertexConsumer out, float x, float y, float z,
+                               int colour, float fade) {
+        MatrixStack.Entry e = matrices.peek();
+        int line = argb(white(colour, 0.3f), 0.85f * fade);
+        int halo = argb(colour, 0.25f * fade);
+        for (int a = 0; a <= 1; a++) {
+            for (int b = 0; b <= 1; b++) {
+                for (int i = 0; i <= 8; i++) {
+                    float t = i / 8f;
+                    // a row of small cubes along each of the twelve edges
+                    float[][] points = {{t, a, b}, {a, t, b}, {a, b, t}};
+                    for (float[] p : points) {
+                        cube(e, out, x + p[0], y + p[1], z + p[2], 0.018f, line);
+                        cube(e, out, x + p[0], y + p[1], z + p[2], 0.045f, halo);
+                    }
+                }
+            }
+        }
+    }
+
     // A flat glowing ring: soft edges either side of a bright line
     public static void ring(MatrixStack matrices, VertexConsumer out, double x, double y, double z,
                             float radius, float core, float glow, int colour, float fade) {
@@ -119,13 +140,35 @@ public final class Glow {
     }
 
     private static void cube(MatrixStack.Entry e, VertexConsumer out, float x, float y, float z, float h, int c) {
-        float a = x - h, b = x + h, d = y - h, f = y + h, g = z - h, k = z + h;
+        cuboid(e, out, x - h, y - h, z - h, x + h, y + h, z + h, c);
+    }
+
+    private static void cuboid(MatrixStack.Entry e, VertexConsumer out, float a, float d, float g,
+                               float b, float f, float k, int c) {
         quad(e, out, a, d, g, c, b, d, g, c, b, d, k, c, a, d, k, c);
         quad(e, out, a, f, g, c, a, f, k, c, b, f, k, c, b, f, g, c);
         quad(e, out, a, d, g, c, a, f, g, c, b, f, g, c, b, d, g, c);
         quad(e, out, a, d, k, c, b, d, k, c, b, f, k, c, a, f, k, c);
         quad(e, out, a, d, g, c, a, d, k, c, a, f, k, c, a, f, g, c);
         quad(e, out, b, d, g, c, b, f, g, c, b, f, k, c, b, d, k, c);
+    }
+
+    // Twelve glowing bars along the edges of a box
+    public static void box(MatrixStack matrices, VertexConsumer out, float x0, float y0, float z0,
+                           float x1, float y1, float z1, int colour, float fade) {
+        MatrixStack.Entry e = matrices.peek();
+        float[] widths = {0.04f, 0.11f};
+        int[] colours = {argb(colour, 0.9f * fade), argb(colour, 0.25f * fade)};
+        for (int i = 0; i < 2; i++) {
+            float w = widths[i];
+            for (float y : new float[] {y0, y1}) {
+                for (float z : new float[] {z0, z1}) cuboid(e, out, x0, y - w, z - w, x1, y + w, z + w, colours[i]);
+                for (float x : new float[] {x0, x1}) cuboid(e, out, x - w, y - w, z0, x + w, y + w, z1, colours[i]);
+            }
+            for (float x : new float[] {x0, x1}) {
+                for (float z : new float[] {z0, z1}) cuboid(e, out, x - w, y0, z - w, x + w, y1, z + w, colours[i]);
+            }
+        }
     }
 
     private static void quad(MatrixStack.Entry e, VertexConsumer out,

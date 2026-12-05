@@ -58,6 +58,7 @@ public class Modules {
                 () -> PostFx.speed = (PostFx.speed + 1) % PostFx.SPEED_NAMES.length),
         choice("Glint Size", () -> PostFx.SIZE_NAMES[PostFx.size], () -> PostFx.size > 0,
                 () -> PostFx.size = (PostFx.size + 1) % PostFx.SIZE_NAMES.length),
-        toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow)
+        toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow),
+        toggle("Cluster Highlight", () -> ClusterHighlight.on, () -> ClusterHighlight.on = !ClusterHighlight.on)
     );
 }
