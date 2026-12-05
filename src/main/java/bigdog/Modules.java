@@ -40,6 +40,10 @@ public class Modules {
                 () -> Effects.hand = (Effects.hand + 1) % Effects.HAND_NAMES.length),
         toggle("Zoom (hold C)", () -> Effects.zoom, () -> Effects.zoom = !Effects.zoom),
         choice("Custom FOV", () -> Effects.FOV_NAMES[Effects.fov], () -> Effects.fov > 0,
-                () -> Effects.fov = (Effects.fov + 1) % Effects.FOV_NAMES.length)
+                () -> Effects.fov = (Effects.fov + 1) % Effects.FOV_NAMES.length),
+        choice("Sky Colours", () -> Sky.THEME_NAMES[Sky.theme], () -> Sky.theme > 0,
+                () -> Sky.theme = (Sky.theme + 1) % Sky.THEME_NAMES.length),
+        choice("Sky", () -> Sky.SHADER_NAMES[Sky.shader], () -> Sky.shader > 0,
+                () -> Sky.shader = (Sky.shader + 1) % Sky.SHADER_NAMES.length)
     );
 }

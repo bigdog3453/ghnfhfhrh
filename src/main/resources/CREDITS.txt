@@ -7,3 +7,8 @@ on 2026-12-04. See LICENSE_anubis.
 
 Jump circles, floating orbs, trails, hand pose, zoom and custom FOV are adapted
 from Anubis Client by 4ldenz (GPL-3.0-only) on 2026-12-04. See LICENSE_anubis.
+
+Custom sky: net/anubis/client/module/impl/render/*.class and assets/anubis/shaders are
+unmodified files from Anubis Client 1.0 by 4ldenz (GPL-3.0-only). Decompiled source is in
+anubis_source/. Full project: https://github.com/4ldenz/Anubis-client
+Added to BigDog Visuals on 2026-12-05.

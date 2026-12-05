@@ -27,7 +27,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static final int W = 140, ROW = 15, GAP = 6, PER_COLUMN = 9;
+    private static final int W = 140, ROW = 15, GAP = 6, PER_COLUMN = 10;
 
     private int left(int column) { return width / 2 - W - GAP / 2 + column * (W + GAP); }
 
