@@ -29,7 +29,9 @@ public class BigDog implements ClientModInitializer {
     public static final String[] PARTICLE_NAMES = {"Off", "Stars", "Hearts", "Fire", "Sakura", "Lightning", "Cubes"};
     public static int particle = 1;
     public static boolean fullbright = false;
-    public static boolean cosmeticGlow = true, hand3d = false;
+    public static boolean cosmeticGlow = true;
+    public static final String[] ARM_NAMES = {"Off", "Stick Out", "Far Out", "Close"};
+    public static int hand3d = 0;
     public static final String[] SWING_NAMES = {"Normal", "Slow", "Smooth", "Slash", "Chop", "Hook", "Double Tap", "Push"};
     public static int swing = 0;
     public static final String[] WEAPON_NAMES = {"Normal", "Katana", "Reaper Scythe", "Greatsword", "Dual Blades"};

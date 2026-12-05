@@ -67,7 +67,7 @@ public class HeldItemMixin {
             }
         }
         if (BigDog.inspect <= 0 || hand != Hand.MAIN_HAND) {
-            if (BigDog.hand3d) HandArm.render(matrices, queue, light, player, hand, item, result, equip);
+            if (BigDog.hand3d > 0) HandArm.render(matrices, queue, light, player, hand, item, result, equip);
             return result;
         }
         float done = 1f - (float) BigDog.inspect / BigDog.INSPECT_TICKS;
@@ -76,7 +76,7 @@ public class HeldItemMixin {
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(70f * amount));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-20f * amount));
         matrices.translate(-0.56f, 0.52f, 0.72f);
-        if (BigDog.hand3d) HandArm.render(matrices, queue, light, player, hand, item, result, equip);
+        if (BigDog.hand3d > 0) HandArm.render(matrices, queue, light, player, hand, item, result, equip);
         return result;
     }
 

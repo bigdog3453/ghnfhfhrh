@@ -42,6 +42,12 @@ public final class HandArm {
         return ARMS[index];
     }
 
+    // per style: raise, then shoulder direction (x is outwards), thickness, length
+    private static final float[][] STYLES = {
+            {0.20f, -0.55f, -0.65f, 0.20f, 1.0f, 1.1f},   // Stick Out
+            {0.28f, -0.20f, -0.80f, 0.30f, 1.1f, 1.2f},   // Far Out
+            {0.00f, 0.30f, -0.55f, 0.78f, 0.75f, 0.9f}};  // Close
+
     public static void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
                               AbstractClientPlayerEntity player, Hand hand, ItemStack item,
                               float swing, float equip) {
@@ -53,6 +59,10 @@ public final class HandArm {
         float side = which == Arm.RIGHT ? 1f : -1f;
         float root = MathHelper.sqrt(swing);
         float pi = (float) Math.PI;
+
+        float[] style = STYLES[BigDog.hand3d - 1];
+        // Raise the item and arm together, so the arm is on screen (undone after the item is drawn)
+        matrices.translate(0f, style[0], 0f);
 
         matrices.push();
         // The same movement the game gives the item: swing, equip height, swing rotation
@@ -76,8 +86,8 @@ public final class HandArm {
         }
 
         // Point the arm down, outwards and back towards the camera
-        matrices.multiply(new Quaternionf().rotationTo(0f, -1f, 0f, side * 0.30f, -0.55f, 0.78f));
-        matrices.scale(0.75f, 0.9f, 0.75f);
+        matrices.multiply(new Quaternionf().rotationTo(0f, -1f, 0f, side * style[1], style[2], style[3]));
+        matrices.scale(style[4], style[5], style[4]);
         // Let the fist wrap a little past the grip
         matrices.translate(0f, 1.5f / 16f, 0f);
 
