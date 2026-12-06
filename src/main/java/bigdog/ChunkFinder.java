@@ -1,8 +1,10 @@
 package bigdog;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.block.Blocks;
@@ -12,6 +14,7 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Heightmap;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.ChunkSection;
@@ -21,19 +24,25 @@ import net.minecraft.world.chunk.ChunkSection;
 public final class ChunkFinder {
     public static boolean on = false;
 
-    private static final int CHUNKS_PER_TICK = 4;
+    // Higher throughput: up to 16 loaded chunks are processed per client tick.
+    private static final int CHUNKS_PER_TICK = 16;
     private static final int MAX_QUEUE = 4096;
-    private static final Map<Long, ClusterMark> CLUSTERS = new HashMap<>();
+    private static final long RESCAN_DELAY_MS = 5000L;
+
+    private static final Map<Long, ChunkMark> CLUSTERS = new HashMap<>();
     private static final Map<Integer, PlayerMark> PLAYERS = new HashMap<>();
     private static final Set<Long> QUEUED = new HashSet<>();
     private static final ArrayDeque<ChunkPos> QUEUE = new ArrayDeque<>();
+
     private static ClientWorld lastWorld;
     private static int lastCentreX = Integer.MIN_VALUE;
     private static int lastCentreZ = Integer.MIN_VALUE;
     private static int scannedThisPass;
     private static int totalInPass;
+    private static long lastQueueTime;
 
-    private record ClusterMark(int count, int minY, int maxY) {}
+    private record SurfaceMark(int x, int z, int surfaceY) {}
+    private record ChunkMark(int count, int minY, int maxY, List<SurfaceMark> surfaceMarks) {}
     private record PlayerMark(double x, double y, double z, double height) {}
 
     private ChunkFinder() {}
@@ -60,9 +69,11 @@ public final class ChunkFinder {
         }
 
         ChunkPos centre = mc.player.getChunkPos();
-        if (QUEUE.isEmpty()
-                || Math.abs(centre.x - lastCentreX) > 2
-                || Math.abs(centre.z - lastCentreZ) > 2) {
+        boolean moved = Math.abs(centre.x - lastCentreX) > 2
+                || Math.abs(centre.z - lastCentreZ) > 2;
+        boolean periodicRefresh = QUEUE.isEmpty()
+                && System.currentTimeMillis() - lastQueueTime >= RESCAN_DELAY_MS;
+        if (moved || (QUEUE.isEmpty() && lastQueueTime == 0) || periodicRefresh) {
             queueLoadedArea(mc, centre);
         }
 
@@ -82,36 +93,48 @@ public final class ChunkFinder {
 
     private static void scanChunk(ClientWorld world, ChunkPos pos, long key) {
         WorldChunk chunk = world.getChunk(pos.x, pos.z);
-        int count = 0, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+        int count = 0;
+        int minY = Integer.MAX_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        List<SurfaceMark> marks = new ArrayList<>();
         ChunkSection[] sections = chunk.getSectionArray();
         int bottomY = chunk.getBottomY();
 
         for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
             ChunkSection section = sections[sectionIndex];
             if (section == null || section.isEmpty()) continue;
+
+            // Palette-level precheck skips the 4096 block positions in sections
+            // that do not contain a fully grown amethyst cluster.
+            if (!section.hasAny(state -> state.isOf(Blocks.AMETHYST_CLUSTER))) continue;
+
             int sectionY = bottomY + sectionIndex * 16;
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
-                        var state = section.getBlockState(x, y, z);
-                        // Include all amethyst bud growth stages, not just the
-                        // fully-grown cluster, so geodes are easier to notice.
-                        if (state.isOf(Blocks.AMETHYST_CLUSTER)
-                                || state.isOf(Blocks.LARGE_AMETHYST_BUD)
-                                || state.isOf(Blocks.MEDIUM_AMETHYST_BUD)
-                                || state.isOf(Blocks.SMALL_AMETHYST_BUD)) {
-                            count++;
-                            int worldY = sectionY + y;
-                            minY = Math.min(minY, worldY);
-                            maxY = Math.max(maxY, worldY);
-                        }
+                        if (!section.getBlockState(x, y, z).isOf(Blocks.AMETHYST_CLUSTER)) continue;
+
+                        count++;
+                        int worldX = pos.getStartX() + x;
+                        int worldY = sectionY + y;
+                        int worldZ = pos.getStartZ() + z;
+                        minY = Math.min(minY, worldY);
+                        maxY = Math.max(maxY, worldY);
+
+                        // Put a one-block red square on the terrain surface directly
+                        // above this cluster, giving a visible dig-down target.
+                        int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, worldX, worldZ);
+                        marks.add(new SurfaceMark(worldX, worldZ, surfaceY));
                     }
                 }
             }
         }
 
-        if (count > 0) CLUSTERS.put(key, new ClusterMark(count, minY, maxY));
-        else CLUSTERS.remove(key);
+        if (count > 0) {
+            CLUSTERS.put(key, new ChunkMark(count, minY, maxY, marks));
+        } else {
+            CLUSTERS.remove(key);
+        }
     }
 
     private static void queueLoadedArea(MinecraftClient mc, ChunkPos centre) {
@@ -130,6 +153,7 @@ public final class ChunkFinder {
         totalInPass = 0;
         lastCentreX = centre.x;
         lastCentreZ = centre.z;
+        lastQueueTime = System.currentTimeMillis();
 
         for (int x = centre.x - radius; x <= centre.x + radius; x++) {
             for (int z = centre.z - radius; z <= centre.z + radius; z++) {
@@ -145,27 +169,40 @@ public final class ChunkFinder {
 
     public static String hudStatus() {
         if (!on) return "";
+        int clusterCount = 0;
+        for (ChunkMark mark : CLUSTERS.values()) clusterCount += mark.count();
         if (totalInPass == 0) return "Chunk Finder: waiting for loaded chunks";
         if (!QUEUE.isEmpty()) {
             return "Chunk Finder: scanning " + scannedThisPass + "/" + totalInPass
-                    + " chunks | matches: " + CLUSTERS.size() + " | players: " + PLAYERS.size();
+                    + " chunks | full clusters: " + clusterCount + " | players: " + PLAYERS.size();
         }
-        return "Chunk Finder: scanned " + scannedThisPass + " chunks | matches: "
-                + CLUSTERS.size() + " | players: " + PLAYERS.size();
+        return "Chunk Finder: scanned " + scannedThisPass + " chunks | full clusters: "
+                + clusterCount + " | players: " + PLAYERS.size();
     }
 
     public static void render(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
         if (!on) return;
         float pulse = 0.78f + 0.22f * (float) Math.sin(System.currentTimeMillis() / 260.0);
 
-        for (Map.Entry<Long, ClusterMark> entry : CLUSTERS.entrySet()) {
+        for (Map.Entry<Long, ChunkMark> entry : CLUSTERS.entrySet()) {
             ChunkPos pos = new ChunkPos(entry.getKey());
-            ClusterMark mark = entry.getValue();
+            ChunkMark mark = entry.getValue();
+
+            // Purple chunk outline still shows which loaded chunks contain a find.
             Glow.box(matrices, out,
                     (float) (pos.getStartX() - camera.x), (float) (mark.minY() - 1 - camera.y),
                     (float) (pos.getStartZ() - camera.z),
                     (float) (pos.getStartX() + 16 - camera.x), (float) (mark.maxY() + 2 - camera.y),
                     (float) (pos.getStartZ() + 16 - camera.z), 0xB45CFF, pulse);
+
+            // Red surface squares mark the exact X/Z columns above full-grown clusters.
+            for (SurfaceMark surface : mark.surfaceMarks()) {
+                float sx = (float) (surface.x() - camera.x);
+                float sy = (float) (surface.surfaceY() + 0.035 - camera.y);
+                float sz = (float) (surface.z() - camera.z);
+                Glow.box(matrices, out, sx, sy, sz, sx + 1f, sy + 0.035f, sz + 1f,
+                        0xFF2020, pulse);
+            }
         }
 
         for (PlayerMark player : PLAYERS.values()) {
@@ -193,5 +230,6 @@ public final class ChunkFinder {
         totalInPass = 0;
         lastCentreX = Integer.MIN_VALUE;
         lastCentreZ = Integer.MIN_VALUE;
+        lastQueueTime = 0;
     }
 }
