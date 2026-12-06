@@ -96,7 +96,9 @@ public final class ChunkFinder {
         int count = 0;
         int minY = Integer.MAX_VALUE;
         int maxY = Integer.MIN_VALUE;
-        List<SurfaceMark> marks = new ArrayList<>();
+        // De-duplicate X/Z columns first. A geode cluster can contain many
+        // adjacent cluster blocks, but only needs one surface/sky marker per column.
+        Set<Long> markedColumns = new HashSet<>();
         ChunkSection[] sections = chunk.getSectionArray();
         int bottomY = chunk.getBottomY();
 
@@ -104,8 +106,8 @@ public final class ChunkFinder {
             ChunkSection section = sections[sectionIndex];
             if (section == null || section.isEmpty()) continue;
 
-            // Palette-level precheck skips the 4096 block positions in sections
-            // that do not contain a fully grown amethyst cluster.
+            // Palette-level precheck avoids visiting block positions in sections
+            // that contain no fully grown amethyst clusters.
             if (!section.hasAny(state -> state.isOf(Blocks.AMETHYST_CLUSTER))) continue;
 
             int sectionY = bottomY + sectionIndex * 16;
@@ -121,13 +123,20 @@ public final class ChunkFinder {
                         minY = Math.min(minY, worldY);
                         maxY = Math.max(maxY, worldY);
 
-                        // Put a one-block red square on the terrain surface directly
-                        // above this cluster, giving a visible dig-down target.
-                        int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, worldX, worldZ);
-                        marks.add(new SurfaceMark(worldX, worldZ, surfaceY));
+                        long columnKey = ((long) worldX << 32) ^ (worldZ & 0xffffffffL);
+                        markedColumns.add(columnKey);
                     }
                 }
             }
+        }
+
+        // Heightmap lookup is done once per unique X/Z column, not once per
+        // amethyst block. This substantially reduces work in dense clusters.
+        for (long columnKey : markedColumns) {
+            int worldX = (int) (columnKey >> 32);
+            int worldZ = (int) columnKey;
+            int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, worldX, worldZ);
+            marks.add(new SurfaceMark(worldX, worldZ, surfaceY));
         }
 
         if (count > 0) {
@@ -195,12 +204,23 @@ public final class ChunkFinder {
                     (float) (pos.getStartX() + 16 - camera.x), (float) (mark.maxY() + 2 - camera.y),
                     (float) (pos.getStartZ() + 16 - camera.z), 0xB45CFF, pulse);
 
-            // Red surface squares mark the exact X/Z columns above full-grown clusters.
+            // A large, high-altitude red square is easier to spot from far away.
+            // A narrow vertical beam connects it to the surface above the cluster.
             for (SurfaceMark surface : mark.surfaceMarks()) {
-                float sx = (float) (surface.x() - camera.x);
-                float sy = (float) (surface.surfaceY() + 0.035 - camera.y);
-                float sz = (float) (surface.z() - camera.z);
-                Glow.box(matrices, out, sx, sy, sz, sx + 1f, sy + 0.035f, sz + 1f,
+                float sx = (float) (surface.x() + 0.5 - camera.x);
+                float groundY = (float) (surface.surfaceY() + 0.1 - camera.y);
+                float sz = (float) (surface.z() + 0.5 - camera.z);
+                float skyY = groundY + 48.0f;
+                float halfSize = 12.0f;
+
+                Glow.box(matrices, out,
+                        sx - halfSize, skyY, sz - halfSize,
+                        sx + halfSize, skyY + 0.25f, sz + halfSize,
+                        0xFF1010, pulse);
+
+                Glow.box(matrices, out,
+                        sx - 0.18f, groundY, sz - 0.18f,
+                        sx + 0.18f, skyY, sz + 0.18f,
                         0xFF2020, pulse);
             }
         }
