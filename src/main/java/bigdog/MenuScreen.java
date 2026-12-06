@@ -20,7 +20,7 @@ public class MenuScreen extends Screen {
             {"Halo", "Devil Horns", "Wings", "Cape", "Cosmetic Glow", "Floating Orbs", "Trails",
                     "Jump Circles", "Custom Crosshair", "Damage Tint"},
             {"Fullbright", "Zoom (hold C)", "Custom FOV", "Sky Colours", "Sky", "Motion Blur",
-                    "Color Grading", "Cluster Highlight"}};
+                    "Color Grading", "Cluster Highlight", "Chunk Finder"}};
 
     private static final int W = 148, ROW = 17, GAP = 8, HEAD = 22, TITLE = 30;
     private static final int TOTAL_W = W * 3 + GAP * 2, TOTAL_H = TITLE + HEAD + ROW * 10 + 6;
