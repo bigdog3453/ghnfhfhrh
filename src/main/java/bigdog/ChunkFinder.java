@@ -96,6 +96,7 @@ public final class ChunkFinder {
         int count = 0;
         int minY = Integer.MAX_VALUE;
         int maxY = Integer.MIN_VALUE;
+        List<SurfaceMark> marks = new ArrayList<>();
         // De-duplicate X/Z columns first. A geode cluster can contain many
         // adjacent cluster blocks, but only needs one surface/sky marker per column.
         Set<Long> markedColumns = new HashSet<>();
