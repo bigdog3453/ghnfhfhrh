@@ -16,20 +16,22 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.ChunkSection;
 
-// Marks loaded chunks containing amethyst clusters and chunks containing
-// player entities the client currently knows about. It does not reveal
-// unloaded chunks or players hidden by server-side entity tracking.
+// Scans loaded chunks only. It cannot reveal unloaded chunks or players the
+// server has not sent to this client.
 public final class ChunkFinder {
     public static boolean on = false;
 
-    private static final int SCAN_INTERVAL = 8;
+    private static final int CHUNKS_PER_TICK = 4;
     private static final int MAX_QUEUE = 4096;
     private static final Map<Long, ClusterMark> CLUSTERS = new HashMap<>();
-    private static final Map<Long, PlayerMark> PLAYERS = new HashMap<>();
+    private static final Map<Integer, PlayerMark> PLAYERS = new HashMap<>();
     private static final Set<Long> QUEUED = new HashSet<>();
     private static final ArrayDeque<ChunkPos> QUEUE = new ArrayDeque<>();
     private static ClientWorld lastWorld;
-    private static int wait;
+    private static int lastCentreX = Integer.MIN_VALUE;
+    private static int lastCentreZ = Integer.MIN_VALUE;
+    private static int scannedThisPass;
+    private static int totalInPass;
 
     private record ClusterMark(int count, int minY, int maxY) {}
     private record PlayerMark(double x, double y, double z, double height) {}
@@ -42,37 +44,48 @@ public final class ChunkFinder {
             lastWorld = mc.world;
             return;
         }
+
         ClientWorld world = mc.world;
         if (world != lastWorld) {
             clear();
             lastWorld = world;
         }
 
-        // Detect only player entities already tracked by the client.
+        // Only players currently tracked by the client are included.
         PLAYERS.clear();
         for (AbstractClientPlayerEntity player : world.getPlayers()) {
             if (player == mc.player || player.isSpectator()) continue;
-            long key = ChunkPos.toLong(player.getBlockX() >> 4, player.getBlockZ() >> 4);
-            PLAYERS.put(key, new PlayerMark(player.getX(), player.getY(), player.getZ(), player.getHeight()));
+            PLAYERS.put(player.getId(),
+                    new PlayerMark(player.getX(), player.getY(), player.getZ(), player.getHeight()));
         }
 
-        if (--wait > 0) return;
-        wait = SCAN_INTERVAL;
-
-        if (QUEUE.isEmpty()) queueLoadedArea(mc);
-        ChunkPos pos = QUEUE.pollFirst();
-        if (pos == null) return;
-        long key = pos.toLong();
-        QUEUED.remove(key);
-        if (!world.isChunkLoaded(pos.x, pos.z)) {
-            CLUSTERS.remove(key);
-            return;
+        ChunkPos centre = mc.player.getChunkPos();
+        if (QUEUE.isEmpty()
+                || Math.abs(centre.x - lastCentreX) > 2
+                || Math.abs(centre.z - lastCentreZ) > 2) {
+            queueLoadedArea(mc, centre);
         }
 
+        for (int i = 0; i < CHUNKS_PER_TICK; i++) {
+            ChunkPos pos = QUEUE.pollFirst();
+            if (pos == null) break;
+            long key = pos.toLong();
+            QUEUED.remove(key);
+            if (!world.isChunkLoaded(pos.x, pos.z)) {
+                CLUSTERS.remove(key);
+                continue;
+            }
+            scanChunk(world, pos, key);
+            scannedThisPass++;
+        }
+    }
+
+    private static void scanChunk(ClientWorld world, ChunkPos pos, long key) {
         WorldChunk chunk = world.getChunk(pos.x, pos.z);
         int count = 0, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
         ChunkSection[] sections = chunk.getSectionArray();
         int bottomY = chunk.getBottomY();
+
         for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
             ChunkSection section = sections[sectionIndex];
             if (section == null || section.isEmpty()) continue;
@@ -80,7 +93,13 @@ public final class ChunkFinder {
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
-                        if (section.getBlockState(x, y, z).isOf(Blocks.AMETHYST_CLUSTER)) {
+                        var state = section.getBlockState(x, y, z);
+                        // Include all amethyst bud growth stages, not just the
+                        // fully-grown cluster, so geodes are easier to notice.
+                        if (state.isOf(Blocks.AMETHYST_CLUSTER)
+                                || state.isOf(Blocks.LARGE_AMETHYST_BUD)
+                                || state.isOf(Blocks.MEDIUM_AMETHYST_BUD)
+                                || state.isOf(Blocks.SMALL_AMETHYST_BUD)) {
                             count++;
                             int worldY = sectionY + y;
                             minY = Math.min(minY, worldY);
@@ -90,27 +109,49 @@ public final class ChunkFinder {
                 }
             }
         }
+
         if (count > 0) CLUSTERS.put(key, new ClusterMark(count, minY, maxY));
         else CLUSTERS.remove(key);
     }
 
-    private static void queueLoadedArea(MinecraftClient mc) {
+    private static void queueLoadedArea(MinecraftClient mc, ChunkPos centre) {
         int radius = Math.max(2, mc.options.getViewDistance().getValue());
-        ChunkPos centre = mc.player.getChunkPos();
+        ClientWorld world = mc.world;
+
         CLUSTERS.keySet().removeIf(key -> {
             ChunkPos old = new ChunkPos(key);
             return Math.abs(old.x - centre.x) > radius || Math.abs(old.z - centre.z) > radius
-                    || !mc.world.isChunkLoaded(old.x, old.z);
+                    || !world.isChunkLoaded(old.x, old.z);
         });
+
         QUEUE.clear();
         QUEUED.clear();
+        scannedThisPass = 0;
+        totalInPass = 0;
+        lastCentreX = centre.x;
+        lastCentreZ = centre.z;
+
         for (int x = centre.x - radius; x <= centre.x + radius; x++) {
             for (int z = centre.z - radius; z <= centre.z + radius; z++) {
                 long key = ChunkPos.toLong(x, z);
                 if (QUEUED.size() >= MAX_QUEUE) return;
-                if (mc.world.isChunkLoaded(x, z) && QUEUED.add(key)) QUEUE.addLast(new ChunkPos(x, z));
+                if (world.isChunkLoaded(x, z) && QUEUED.add(key)) {
+                    QUEUE.addLast(new ChunkPos(x, z));
+                    totalInPass++;
+                }
             }
         }
+    }
+
+    public static String hudStatus() {
+        if (!on) return "";
+        if (totalInPass == 0) return "Chunk Finder: waiting for loaded chunks";
+        if (!QUEUE.isEmpty()) {
+            return "Chunk Finder: scanning " + scannedThisPass + "/" + totalInPass
+                    + " chunks | matches: " + CLUSTERS.size() + " | players: " + PLAYERS.size();
+        }
+        return "Chunk Finder: scanned " + scannedThisPass + " chunks | matches: "
+                + CLUSTERS.size() + " | players: " + PLAYERS.size();
     }
 
     public static void render(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
@@ -127,13 +168,15 @@ public final class ChunkFinder {
                     (float) (pos.getStartZ() + 16 - camera.z), 0xB45CFF, pulse);
         }
 
-        for (Map.Entry<Long, PlayerMark> entry : PLAYERS.entrySet()) {
-            ChunkPos pos = new ChunkPos(entry.getKey());
-            PlayerMark player = entry.getValue();
+        for (PlayerMark player : PLAYERS.values()) {
+            int chunkX = ((int) Math.floor(player.x())) >> 4;
+            int chunkZ = ((int) Math.floor(player.z())) >> 4;
+            ChunkPos pos = new ChunkPos(chunkX, chunkZ);
             Glow.box(matrices, out,
                     (float) (pos.getStartX() - camera.x), (float) (player.y() - 1 - camera.y),
                     (float) (pos.getStartZ() - camera.z),
-                    (float) (pos.getStartX() + 16 - camera.x), (float) (player.y() + player.height() + 1 - camera.y),
+                    (float) (pos.getStartX() + 16 - camera.x),
+                    (float) (player.y() + player.height() + 1 - camera.y),
                     (float) (pos.getStartZ() + 16 - camera.z), 0xFF4D4D, pulse);
             Glow.outline(matrices, out,
                     (float) (player.x() - camera.x), (float) (player.y() - camera.y),
@@ -146,6 +189,9 @@ public final class ChunkFinder {
         PLAYERS.clear();
         QUEUED.clear();
         QUEUE.clear();
-        wait = 0;
+        scannedThisPass = 0;
+        totalInPass = 0;
+        lastCentreX = Integer.MIN_VALUE;
+        lastCentreZ = Integer.MIN_VALUE;
     }
 }

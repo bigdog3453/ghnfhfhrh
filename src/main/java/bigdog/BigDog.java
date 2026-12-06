@@ -79,6 +79,11 @@ public class BigDog implements ClientModInitializer {
             int iw = mc.textRenderer.getWidth(info);
             ctx.fill(w / 2 - iw / 2 - 6, 4, w / 2 + iw / 2 + 6, 18, 0xCC11131A);
             ctx.drawCenteredTextWithShadow(mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
+            if (ChunkFinder.on) {
+                String finderStatus = ChunkFinder.hudStatus();
+                ctx.fill(4, 22, 4 + mc.textRenderer.getWidth(finderStatus) + 8, 36, 0xCC11131A);
+                ctx.drawTextWithShadow(mc.textRenderer, finderStatus, 8, 25, 0xFFE2C6FF);
+            }
             int y = 4;
             for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean())
                     .sorted((a, b) -> mc.textRenderer.getWidth(b.name()) - mc.textRenderer.getWidth(a.name())).toList()) {
