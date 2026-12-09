@@ -61,6 +61,7 @@ public class Modules {
                 () -> PostFx.size = (PostFx.size + 1) % PostFx.SIZE_NAMES.length),
         toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow),
         toggle("Cluster Highlight", () -> ClusterHighlight.on, () -> ClusterHighlight.on = !ClusterHighlight.on),
-        toggle("Chunk Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on)
+        toggle("Chunk Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on),
+        toggle("Freecam (K)", Freecam::isOn, () -> Freecam.toggle(net.minecraft.client.MinecraftClient.getInstance()))
     );
 }

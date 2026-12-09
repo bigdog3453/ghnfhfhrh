@@ -190,7 +190,8 @@ public final class ChunkFinder {
                 + clusterCount + " | players: " + PLAYERS.size();
     }
 
-    public static void render(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
+    public static void render(MatrixStack matrices, VertexConsumer out,
+                              VertexConsumer markerOut, Vec3d camera) {
         if (!on) return;
         float pulse = 0.78f + 0.22f * (float) Math.sin(System.currentTimeMillis() / 260.0);
 
@@ -199,7 +200,7 @@ public final class ChunkFinder {
             ChunkMark mark = entry.getValue();
 
             // Purple chunk outline still shows which loaded chunks contain a find.
-            Glow.box(matrices, out,
+            Glow.box(matrices, markerOut,
                     (float) (pos.getStartX() - camera.x), (float) (mark.minY() - 1 - camera.y),
                     (float) (pos.getStartZ() - camera.z),
                     (float) (pos.getStartX() + 16 - camera.x), (float) (mark.maxY() + 2 - camera.y),
@@ -214,12 +215,12 @@ public final class ChunkFinder {
                 float skyY = groundY + 48.0f;
                 float halfSize = 12.0f;
 
-                Glow.box(matrices, out,
+                Glow.box(matrices, markerOut,
                         sx - halfSize, skyY, sz - halfSize,
                         sx + halfSize, skyY + 0.25f, sz + halfSize,
                         0xFF1010, pulse);
 
-                Glow.box(matrices, out,
+                Glow.box(matrices, markerOut,
                         sx - 0.18f, groundY, sz - 0.18f,
                         sx + 0.18f, skyY, sz + 0.18f,
                         0xFF2020, pulse);

@@ -61,6 +61,10 @@ public class BigDog implements ClientModInitializer {
                 "key.bigdogvisuals.zoom", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_C, KeyBinding.Category.MISC));
 
+        KeyBinding freecamKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bigdogvisuals.freecam", InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_K, KeyBinding.Category.MISC));
+
         HudElementRegistry.addLast(Identifier.of("bigdogvisuals", "overlay"), (ctx, counter) -> {
             int w = ctx.getScaledWindowWidth();
             int h = ctx.getScaledWindowHeight();
@@ -83,6 +87,12 @@ public class BigDog implements ClientModInitializer {
                 String finderStatus = ChunkFinder.hudStatus();
                 ctx.fill(4, 22, 4 + mc.textRenderer.getWidth(finderStatus) + 8, 36, 0xCC11131A);
                 ctx.drawTextWithShadow(mc.textRenderer, finderStatus, 8, 25, 0xFFE2C6FF);
+            }
+            if (Freecam.isOn()) {
+                String freecamStatus = "FREECAM ON  |  WASD move  |  Space/Shift up/down  |  Sprint faster  |  K exit";
+                ctx.fill(4, ChunkFinder.on ? 40 : 22,
+                        12 + mc.textRenderer.getWidth(freecamStatus), ChunkFinder.on ? 54 : 36, 0xCC11131A);
+                ctx.drawTextWithShadow(mc.textRenderer, freecamStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
             }
             int y = 4;
             for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean())
@@ -111,6 +121,10 @@ public class BigDog implements ClientModInitializer {
             while (inspectKey.wasPressed()) inspect = INSPECT_TICKS;
             if (inspect > 0) inspect--;
             Effects.zoomHeld = zoomKey.isPressed() && client.currentScreen == null;
+            while (freecamKey.wasPressed()) {
+                if (client.currentScreen == null) Freecam.toggle(client);
+            }
+            Freecam.tick(client);
             Effects.tick(client);
             PostFx.tick(client);
             ClusterHighlight.tick(client);

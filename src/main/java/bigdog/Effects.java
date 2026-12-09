@@ -7,6 +7,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
@@ -183,7 +184,9 @@ public class Effects {
         if (relics > 0 && placed) drawOrbs(matrices, out, camera);
         Glow.render(matrices, out, camera);
         ClusterHighlight.render(matrices, out, camera);
-        ChunkFinder.render(matrices, out, camera);
+        // Debug-filled-box rendering keeps the chunk markers legible against
+        // terrain. Player outlines remain on the ordinary depth-tested layer.
+        ChunkFinder.render(matrices, out, consumers.getBuffer(RenderLayers.debugFilledBox()), camera);
     }
 
     // ---- Zoom and custom FOV ----
