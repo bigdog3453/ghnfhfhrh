@@ -83,11 +83,13 @@ public class BigDog implements ClientModInitializer {
             int iw = mc.textRenderer.getWidth(info);
             ctx.fill(w / 2 - iw / 2 - 6, 4, w / 2 + iw / 2 + 6, 18, 0xCC11131A);
             ctx.drawCenteredTextWithShadow(mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
-            if (Freecam.isOn()) {
-                String freecamStatus = "FREECAM ON  |  WASD move  |  Space/Shift up/down  |  Sprint faster  |  K exit";
+            if (Freecam.isOn() || Freecam.isFreeLookOn()) {
+                String cameraStatus = Freecam.isOn()
+                        ? "FREECAM ON  |  WASD move  |  Space/Shift up/down  |  Sprint faster  |  K exit"
+                        : "FREE LOOK ON  |  Mouse to look  |  K exit";
                 ctx.fill(4, ChunkFinder.on ? 40 : 22,
-                        12 + mc.textRenderer.getWidth(freecamStatus), ChunkFinder.on ? 54 : 36, 0xCC11131A);
-                ctx.drawTextWithShadow(mc.textRenderer, freecamStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
+                        12 + mc.textRenderer.getWidth(cameraStatus), ChunkFinder.on ? 54 : 36, 0xCC11131A);
+                ctx.drawTextWithShadow(mc.textRenderer, cameraStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
             }
             int y = 4;
             for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean() && !m.name().equals("Chunk Finder"))
@@ -125,6 +127,7 @@ public class BigDog implements ClientModInitializer {
             PostFx.tick(client);
             ClusterHighlight.tick(client);
             ChunkFinder.tick(client);
+            EspFeatures.tick(client);
             if (client.player == null) return;
             boolean onGround = client.player.isOnGround();
             if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0) {

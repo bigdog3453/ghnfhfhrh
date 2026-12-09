@@ -62,6 +62,9 @@ public class Modules {
         toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow),
         toggle("Cluster Highlight", () -> ClusterHighlight.on, () -> ClusterHighlight.on = !ClusterHighlight.on),
         toggle("Chunk Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on),
-        toggle("Freecam (K)", Freecam::isOn, () -> Freecam.toggle(net.minecraft.client.MinecraftClient.getInstance()))
+        toggle("Block ESP", () -> EspFeatures.blockEsp, () -> EspFeatures.blockEsp = !EspFeatures.blockEsp),
+        toggle("Storage ESP", () -> EspFeatures.storageEsp, () -> EspFeatures.storageEsp = !EspFeatures.storageEsp),
+        toggle("Freecam (K)", Freecam::isOn, () -> Freecam.toggle(net.minecraft.client.MinecraftClient.getInstance())),
+        toggle("Free Look", Freecam::isFreeLookOn, () -> Freecam.toggleFreeLook(net.minecraft.client.MinecraftClient.getInstance()))
     );
 }
