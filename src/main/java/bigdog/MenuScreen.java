@@ -1,237 +1,215 @@
 package bigdog;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
-import net.minecraft.client.gl.RenderPipelines;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.input.CharInput;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import org.lwjgl.glfw.GLFW;
 
+/** Orchard-inspired BigDog menu. Existing module instances remain the source of truth. */
 public class MenuScreen extends Screen {
-    private static final Identifier BACKDROP = Identifier.of("bigdogvisuals", "textures/gui/dusk_backdrop.png");
-    private static final String[] TITLES = {"Hand & Combat", "Cosmetics", "World"};
-    private static final String[][] COLUMNS = {
-            {"Hit Effects", "Swing Animation", "Old Blockhit", "Sword Skin", "Hand Pose", "3D Hand",
-                    "Hand Aura", "Custom Glint", "Glint Speed", "Glint Size"},
-            {"Halo", "Devil Horns", "Wings", "Cape", "Cosmetic Glow", "Floating Orbs", "Trails",
-                    "Jump Circles", "Custom Crosshair", "Damage Tint"},
-            {"Fullbright", "Zoom (hold C)", "Custom FOV", "Sky Colours", "Sky", "Motion Blur",
-                    "Color Grading", "Cluster Highlight", "Chunk Finder"}};
+    private static final int SIDEBAR = 154;
+    private static final String[] NAV = {"Combat", "Movement", "Player", "Render", "Hud", "Editor", "Configs", "Themes", "Settings"};
+    private static final Map<String, Integer> BINDS = new HashMap<>();
+    private static final Set<Integer> HELD_BINDS = new HashSet<>();
+    private static final int BG = 0xFF171923, PANEL = 0xFF242733, CARD = 0xFF2B2F3C;
+    private static final int MUTED = 0xFF9297A8, ACCENT = 0xFFE35BCB, ACCENT2 = 0xFF9B59D0;
 
-    private static final int W = 148, ROW = 17, GAP = 8, HEAD = 22, TITLE = 30;
-    private static final int TOTAL_W = W * 3 + GAP * 2, TOTAL_H = TITLE + HEAD + ROW * 10 + 6;
+    private String page = "Combat";
+    private String search = "";
+    private boolean searching;
+    private String waitingForBind;
+    private int scroll;
 
-    // Where each panel is, whether it is folded away, and which is in front
-    private static final Panels PANELS = new Panels(W + GAP, TITLE);
-    private int dragging = -1;
-    private float grabX, grabY;
+    public MenuScreen() { super(Text.literal("BigDogVisuals")); }
 
-    // 0..1 per module, for the sliding switches and hover glow
-    private final Map<String, Float> lit = new HashMap<>();
-    private final Map<String, Float> hovered = new HashMap<>();
-    private final long opened = Util.getMeasuringTimeMs();
-    private long lastFrame = opened;
-
-    public MenuScreen() { super(Text.literal("BigDog Client")); }
-
-    private static Modules.Module find(String name) {
-        for (Modules.Module m : Modules.ALL) if (m.name().equals(name)) return m;
-        return null;
-    }
-
-    // Shrinks the whole menu on small windows
-    private float zoom() { return Math.min(0.72f, Math.min(width / (TOTAL_W + 12f), height / (TOTAL_H + 12f))); }
-    private float originX() { return (width - TOTAL_W * zoom()) / 2f; }
-    private float originY() { return (height - TOTAL_H * zoom()) / 2f; }
-
-    private static int alpha(int rgb, float a) {
-        return (int) (Math.max(0f, Math.min(1f, a)) * 255f) << 24 | (rgb & 0xFFFFFF);
-    }
-
-    private static int blend(int from, int to, float t) {
-        int r = (int) ((from >> 16 & 255) + ((to >> 16 & 255) - (from >> 16 & 255)) * t);
-        int g = (int) ((from >> 8 & 255) + ((to >> 8 & 255) - (from >> 8 & 255)) * t);
-        int b = (int) ((from & 255) + ((to & 255) - (from & 255)) * t);
-        return r << 16 | g << 8 | b;
-    }
-
-    // A rectangle with softened corners
-    private static void round(DrawContext ctx, int x0, int y0, int x1, int y1, int colour) {
-        ctx.fill(x0 + 2, y0, x1 - 2, y0 + 1, colour);
-        ctx.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 2, colour);
-        ctx.fill(x0, y0 + 2, x1, y1 - 2, colour);
-        ctx.fill(x0 + 1, y1 - 2, x1 - 1, y1 - 1, colour);
-        ctx.fill(x0 + 2, y1 - 1, x1 - 2, y1, colour);
-    }
-
-    private static void glow(DrawContext ctx, int x0, int y0, int x1, int y1, float strength) {
-        for (int i = 4; i >= 1; i--) {
-            round(ctx, x0 - i, y0 - i, x1 + i, y1 + i, alpha(0x9D4EDD, strength * 0.07f * (5 - i)));
+    /** Poll custom module binds while the game is running. */
+    public static void tickBinds(MinecraftClient mc) {
+        if (mc.getWindow() == null || mc.currentScreen instanceof MenuScreen) return;
+        for (Map.Entry<String, Integer> entry : BINDS.entrySet()) {
+            int key = entry.getValue();
+            boolean down = InputUtil.isKeyPressed(mc.getWindow().getHandle(), key);
+            if (down && HELD_BINDS.add(key)) {
+                for (Modules.Module module : Modules.ALL) {
+                    if (module.name().equals(entry.getKey())) { module.click().run(); break; }
+                }
+            } else if (!down) HELD_BINDS.remove(key);
         }
+    }
+
+    private static String category(Modules.Module m) {
+        String n = m.name().toLowerCase(Locale.ROOT);
+        if (n.contains("chunk") || n.contains("cluster") || n.contains("block esp") || n.contains("storage")) return "Render";
+        if (n.contains("freecam") || n.contains("zoom") || n.contains("fov") || n.contains("motion blur")) return "Movement";
+        if (n.contains("halo") || n.contains("horn") || n.contains("wing") || n.contains("cape") || n.contains("cosmetic") || n.contains("orb") || n.contains("trail")) return "Player";
+        if (n.contains("crosshair") || n.contains("damage tint") || n.contains("fullbright")) return "Hud";
+        if (n.contains("hit") || n.contains("swing") || n.contains("sword") || n.contains("glint") || n.contains("hand") || n.contains("particle")) return "Combat";
+        return "Render";
+    }
+
+    private List<Modules.Module> visibleModules() {
+        List<Modules.Module> result = new ArrayList<>();
+        for (Modules.Module m : Modules.ALL) {
+            if (!category(m).equals(page)) continue;
+            if (!search.isBlank() && !m.name().toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT))) continue;
+            result.add(m);
+        }
+        return result;
+    }
+
+    private static void rounded(DrawContext ctx, int x, int y, int w, int h, int color) {
+        ctx.fill(x + 3, y, x + w - 3, y + h, color);
+        ctx.fill(x, y + 3, x + w, y + h - 3, color);
     }
 
     @Override
-    public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, BACKDROP, 0, 0, 0f, 0f, width, height, width, height);
-        ctx.fillGradient(0, 0, width, height, 0xE0160828, 0xF0050308); // purple to black
-        Random r = new Random(7);
-        long t = Util.getMeasuringTimeMs();
-        for (int i = 0; i < 110; i++) {
-            int speed = 1 + r.nextInt(3);
-            int x = (int) ((r.nextInt(4000) + t * speed / 100) % Math.max(width, 1));
-            int y = r.nextInt(Math.max(height, 1));
-            float twinkle = 0.35f + 0.35f * (float) Math.sin(t / 300.0 + i);
-            ctx.fill(x, y, x + 1, y + 1, alpha(speed == 3 ? 0xFFFFFF : 0xC79BFF, twinkle + 0.1f));
-        }
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        ctx.fill(0, 0, width, height, BG);
+        ctx.fillGradient(0, 0, width, height, 0xFF1A1C27, 0xFF171923);
     }
 
     @Override
-    public void render(DrawContext ctx, int mx, int my, float delta) {
-        super.render(ctx, mx, my, delta);
-        long now = Util.getMeasuringTimeMs();
-        float step = Math.min(1f, (now - lastFrame) / 90f);
-        lastFrame = now;
-        float in = Math.min(1f, (now - opened) / 280f);
-        float ease = 1f - (1f - in) * (1f - in) * (1f - in);
-        float zoom = zoom();
-        float lx = (mx - originX()) / zoom, ly = (my - originY()) / zoom;
-        float pulse = 0.8f + 0.2f * (float) Math.sin(now / 400.0);
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+        int w = Math.min(900, width - 24), h = Math.min(560, height - 24);
+        int x = (width - w) / 2, y = (height - h) / 2;
+        int contentX = x + SIDEBAR + 20;
+        int contentW = w - SIDEBAR - 38;
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(originX(), originY());
-        ctx.getMatrices().scale(zoom, zoom);
+        rounded(ctx, x, y, w, h, 0xFF10121A);
+        ctx.fill(x, y, x + SIDEBAR, y + h, 0xFF1D202B);
+        ctx.fill(x + SIDEBAR - 1, y, x + SIDEBAR, y + h, 0xFF303442);
 
-        // Title
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(TOTAL_W / 2f, 2f);
-        ctx.getMatrices().scale(2f, 2f);
-        ctx.drawCenteredTextWithShadow(textRenderer, "BigDog Client", 0, 0, 0xFFE9D5FF);
-        ctx.getMatrices().popMatrix();
-        ctx.drawCenteredTextWithShadow(textRenderer, "Look different. Hit different.", TOTAL_W / 2, 20, 0xFF9D7BC8);
+        ctx.drawTextWithShadow(textRenderer, "Orchard", x + 18, y + 16, ACCENT);
+        ctx.drawText(textRenderer, "BIGDOG VISUALS", x + 20, y + 37, MUTED, false);
+        rounded(ctx, x + 12, y + 60, SIDEBAR - 24, 27, 0xFF303440);
+        ctx.drawText(textRenderer, search.isEmpty() ? "⌕  Search modules" : "⌕  " + search, x + 22, y + 69, 0xFFB8BBC8, false);
 
-        for (int column : PANELS.order) {
-            int x = PANELS.x[column];
-            int rows = PANELS.folded[column] ? 0 : COLUMNS[column].length;
-            ctx.createNewRootLayer(); // so a panel in front covers the one behind
-            // each panel slides up a little after the one before
-            float own = Math.max(0f, Math.min(1f, ease * 1.4f - column * 0.2f));
-            int top = PANELS.y[column] + (int) ((1f - own) * 24f);
-            int bottom = top + HEAD + ROW * rows + (rows > 0 ? 4 : -3);
-            glow(ctx, x, top, x + W, bottom, 0.8f * pulse * own);
-            round(ctx, x, top, x + W, bottom, 0xF0120C1E);
-            round(ctx, x, top, x + W, top + HEAD - 3, 0xFF2A1248);
-            ctx.fill(x + 8, top + HEAD - 3, x + W - 8, top + HEAD - 2, alpha(0xB86BFF, pulse));
-            ctx.drawCenteredTextWithShadow(textRenderer, TITLES[column], x + W / 2, top + 6, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, PANELS.folded[column] ? "+" : "-", x + W - 12, top + 6, 0xFFC99BFF);
-
-            for (int i = 0; i < rows; i++) {
-                Modules.Module m = find(COLUMNS[column][i]);
-                if (m == null) continue;
-                int y = top + HEAD + i * ROW;
-                boolean over = column == panelAt(lx, ly) && ly >= y && ly < y + ROW;
-                float on = approach(lit, m.name(), m.on().getAsBoolean() ? 1f : 0f, step);
-                float hover = approach(hovered, m.name(), over ? 1f : 0f, step);
-
-                if (on > 0.02f || hover > 0.02f) {
-                    round(ctx, x + 4, y + 1, x + W - 4, y + ROW - 1,
-                            alpha(blend(0x3A2A55, 0x6B24B8, on), Math.max(on * 0.75f, hover * 0.6f)));
-                }
-                ctx.fill(x + 4, y + 4, x + 6, y + ROW - 4, alpha(0xD9A8FF, on));
-
-                int textX = x + 10 + (int) (hover * 2f);
-                ctx.drawTextWithShadow(textRenderer, m.name(), textX, y + 5,
-                        0xFF000000 | blend(0xA99FBC, 0xFFFFFF, Math.max(on, hover)));
-
-                String label = m.label().get();
-                if (label.length() > m.name().length() + 2) { // a choice: show its value on the right
-                    String value = label.substring(m.name().length() + 2);
-                    ctx.drawTextWithShadow(textRenderer, value, x + W - 8 - textRenderer.getWidth(value), y + 5,
-                            0xFF000000 | blend(0x6F6486, 0xE7C6FF, on));
-                } else { // a switch
-                    int sx = x + W - 24, sy = y + 5;
-                    round(ctx, sx, sy, sx + 16, sy + 7, 0xFF000000 | blend(0x332A44, 0xA855F7, on));
-                    int knob = sx + 1 + (int) (on * 9f);
-                    ctx.fill(knob, sy + 1, knob + 5, sy + 6, 0xFFFFFFFF);
-                }
-            }
+        int navY = y + 104;
+        for (String item : NAV) {
+            boolean selected = page.equals(item);
+            if (selected) rounded(ctx, x + 10, navY - 4, SIDEBAR - 20, 29, 0xFF43244F);
+            ctx.drawTextWithShadow(textRenderer, item, x + 25, navY + 5, selected ? 0xFFFFFFFF : MUTED);
+            navY += 34;
         }
-        ctx.drawCenteredTextWithShadow(textRenderer, "Drag a title to move it. Right-click a title to fold it.",
-                TOTAL_W / 2, TOTAL_H + 4, 0xFF7C6B99);
-        ctx.getMatrices().popMatrix();
-    }
+        ctx.drawText(textRenderer, "UNLOAD", x + 22, y + h - 25, 0xFFE06A7C, false);
 
-    // The front-most panel under the mouse, or -1
-    private int panelAt(float x, float y) {
-        for (int i = PANELS.order.length - 1; i >= 0; i--) {
-            int c = PANELS.order[i];
-            int rows = PANELS.folded[c] ? 0 : COLUMNS[c].length;
-            if (x >= PANELS.x[c] && x < PANELS.x[c] + W && y >= PANELS.y[c] && y < PANELS.y[c] + HEAD + ROW * rows) {
-                return c;
-            }
+        ctx.drawTextWithShadow(textRenderer, page, contentX, y + 18, 0xFFF1F1F5);
+        ctx.drawText(textRenderer, "BigDogVisuals  •  " + Modules.ALL.size() + " modules", contentX, y + 39, MUTED, false);
+        rounded(ctx, contentX, y + 58, contentW, 27, 0xFF242834);
+        ctx.drawText(textRenderer, search.isEmpty() ? "Search this category..." : search, contentX + 10, y + 67, MUTED, false);
+
+        if (page.equals("Configs") || page.equals("Themes") || page.equals("Settings") || page.equals("Editor")) {
+            rounded(ctx, contentX, y + 105, contentW, 90, CARD);
+            String description = switch (page) {
+                case "Configs" -> "Config profiles will keep your module settings together.";
+                case "Themes" -> "Theme controls for the BigDogVisuals interface.";
+                case "Settings" -> "General client and menu settings.";
+                default -> "Module editor.";
+            };
+            ctx.drawTextWithShadow(textRenderer, page, contentX + 14, y + 120, 0xFFF1F1F5);
+            ctx.drawText(textRenderer, description, contentX + 14, y + 142, MUTED, false);
+            ctx.drawText(textRenderer, "Existing modules and settings are preserved.", contentX + 14, y + 162, MUTED, false);
+            return;
         }
-        return -1;
-    }
 
-    private static float approach(Map<String, Float> map, String key, float target, float step) {
-        float value = map.getOrDefault(key, 0f);
-        value += (target - value) * step;
-        map.put(key, value);
-        return value;
+        List<Modules.Module> modules = visibleModules();
+        int cardW = (contentW - 12) / 2;
+        int cardH = 62, gapY = 10;
+        int startY = y + 98;
+        int rows = Math.max(1, (h - 115) / (cardH + gapY));
+        int maxScroll = Math.max(0, modules.size() - rows * 2);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        for (int i = scroll; i < modules.size() && i < scroll + rows * 2; i++) {
+            Modules.Module m = modules.get(i);
+            int local = i - scroll;
+            int col = local % 2, row = local / 2;
+            int cx = contentX + col * (cardW + 12), cy = startY + row * (cardH + gapY);
+            boolean enabled = m.on().getAsBoolean();
+            rounded(ctx, cx, cy, cardW, cardH, enabled ? 0xFF343044 : CARD);
+            if (enabled) ctx.fill(cx + 2, cy + 10, cx + 4, cy + cardH - 10, ACCENT);
+            ctx.drawTextWithShadow(textRenderer, m.name(), cx + 13, cy + 11, 0xFFF1F1F5);
+            String label = m.label().get();
+            if (!label.equals(m.name())) ctx.drawText(textRenderer, label, cx + 13, cy + 31, MUTED, false);
+            int bx = cx + cardW - 56, by = cy + 18;
+            rounded(ctx, bx, by, 45, 25, waitingForBind != null && waitingForBind.equals(m.name()) ? 0xFF6B3D78 : 0xFF414554);
+            String bindText = waitingForBind != null && waitingForBind.equals(m.name()) ? "Press" : "Bind";
+            ctx.drawCenteredTextWithShadow(textRenderer, bindText, bx + 22, by + 8, 0xFFE4E4EC);
+            int sx = cx + cardW - 20, sy = cy + 49;
+            ctx.fill(sx, sy, sx + 10, sy + 4, enabled ? ACCENT2 : 0xFF555968);
+        }
+        if (modules.isEmpty()) ctx.drawText(textRenderer, "No modules found.", contentX + 8, startY + 12, MUTED, false);
+        ctx.drawText(textRenderer, "Right Shift: menu  •  Click a card to toggle  •  Scroll to see more", contentX, y + h - 22, MUTED, false);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        float x = (float) (click.x() - originX()) / zoom();
-        float y = (float) (click.y() - originY()) / zoom();
-        int column = panelAt(x, y);
-        if (column >= 0) {
-            PANELS.toFront(column);
-            if (y < PANELS.y[column] + HEAD) { // the title bar
-                if (click.button() == 1) {
-                    PANELS.folded[column] = !PANELS.folded[column];
-                    PANELS.save();
-                } else if (click.button() == 0) {
-                    dragging = column;
-                    grabX = x - PANELS.x[column];
-                    grabY = y - PANELS.y[column];
-                }
+        int w = Math.min(900, width - 24), h = Math.min(560, height - 24);
+        int x = (width - w) / 2, y = (height - h) / 2;
+        int mx = (int) click.x(), my = (int) click.y();
+        if (mx >= x + 10 && mx < x + SIDEBAR - 10 && my >= y + 100 && my < y + h - 35) {
+            int index = (my - (y + 100)) / 34;
+            if (index >= 0 && index < NAV.length) { page = NAV[index]; scroll = 0; waitingForBind = null; return true; }
+        }
+        int contentX = x + SIDEBAR + 20, contentW = w - SIDEBAR - 38;
+        if (my >= y + 58 && my <= y + 85 && mx >= contentX && mx <= contentX + contentW) { searching = true; return true; }
+        if (page.equals("Configs") || page.equals("Themes") || page.equals("Settings") || page.equals("Editor")) return true;
+        List<Modules.Module> modules = visibleModules();
+        int cardW = (contentW - 12) / 2, cardH = 62, gapY = 10, startY = y + 98;
+        int rows = Math.max(1, (h - 115) / (cardH + gapY));
+        for (int i = scroll; i < modules.size() && i < scroll + rows * 2; i++) {
+            int local = i - scroll, col = local % 2, row = local / 2;
+            int cx = contentX + col * (cardW + 12), cy = startY + row * (cardH + gapY);
+            if (mx >= cx && mx <= cx + cardW && my >= cy && my <= cy + cardH) {
+                Modules.Module m = modules.get(i);
+                int bx = cx + cardW - 56, by = cy + 18;
+                if (mx >= bx && mx <= bx + 45 && my >= by && my <= by + 25) waitingForBind = m.name();
+                else m.click().run();
                 return true;
             }
-            int row = (int) ((y - PANELS.y[column] - HEAD) / ROW);
-            if (click.button() == 0 && !PANELS.folded[column] && row < COLUMNS[column].length) {
-                Modules.Module m = find(COLUMNS[column][row]);
-                if (m != null) m.click().run();
-            }
-            return true;
         }
         return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-        if (dragging < 0) return super.mouseDragged(click, offsetX, offsetY);
-        float zoom = zoom();
-        float x = (float) (click.x() - originX()) / zoom - grabX;
-        float y = (float) (click.y() - originY()) / zoom - grabY;
-        // keep the title bar on screen
-        PANELS.x[dragging] = Math.round(Math.max(-originX() / zoom, Math.min((width - originX()) / zoom - W, x)));
-        PANELS.y[dragging] = Math.round(Math.max(-originY() / zoom, Math.min((height - originY()) / zoom - HEAD, y)));
+    public boolean charTyped(CharInput input) {
+        if (searching && input.isValidChar()) { search += input.asString(); scroll = 0; return true; }
+        return super.charTyped(input);
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int keyCode = input.key();
+        if (waitingForBind != null) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) waitingForBind = null;
+            else { BINDS.put(waitingForBind, keyCode); waitingForBind = null; }
+            return true;
+        }
+        if (searching) {
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) search = search.substring(0, search.length() - 1);
+            else if (keyCode == GLFW.GLFW_KEY_ESCAPE) searching = false;
+            return true;
+        }
+        return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        scroll = Math.max(0, scroll - (int) Math.signum(verticalAmount) * 2);
         return true;
     }
 
-    @Override
-    public boolean mouseReleased(Click click) {
-        if (dragging >= 0) {
-            dragging = -1;
-            PANELS.save();
-        }
-        return super.mouseReleased(click);
-    }
-
-    @Override
-    public boolean shouldPause() { return false; }
+    @Override public boolean shouldPause() { return false; }
 }

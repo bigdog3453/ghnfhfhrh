@@ -83,11 +83,6 @@ public class BigDog implements ClientModInitializer {
             int iw = mc.textRenderer.getWidth(info);
             ctx.fill(w / 2 - iw / 2 - 6, 4, w / 2 + iw / 2 + 6, 18, 0xCC11131A);
             ctx.drawCenteredTextWithShadow(mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
-            if (ChunkFinder.on) {
-                String finderStatus = ChunkFinder.hudStatus();
-                ctx.fill(4, 22, 4 + mc.textRenderer.getWidth(finderStatus) + 8, 36, 0xCC11131A);
-                ctx.drawTextWithShadow(mc.textRenderer, finderStatus, 8, 25, 0xFFE2C6FF);
-            }
             if (Freecam.isOn()) {
                 String freecamStatus = "FREECAM ON  |  WASD move  |  Space/Shift up/down  |  Sprint faster  |  K exit";
                 ctx.fill(4, ChunkFinder.on ? 40 : 22,
@@ -95,7 +90,7 @@ public class BigDog implements ClientModInitializer {
                 ctx.drawTextWithShadow(mc.textRenderer, freecamStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
             }
             int y = 4;
-            for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean())
+            for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean() && !m.name().equals("Chunk Finder"))
                     .sorted((a, b) -> mc.textRenderer.getWidth(b.name()) - mc.textRenderer.getWidth(a.name())).toList()) {
                 int tw = mc.textRenderer.getWidth(m.name());
                 ctx.fill(w - tw - 8, y, w, y + 11, 0x99000000);
@@ -124,6 +119,7 @@ public class BigDog implements ClientModInitializer {
             while (freecamKey.wasPressed()) {
                 if (client.currentScreen == null) Freecam.toggle(client);
             }
+            MenuScreen.tickBinds(client);
             Freecam.tick(client);
             Effects.tick(client);
             PostFx.tick(client);
