@@ -121,7 +121,6 @@ public class BigDog implements ClientModInitializer {
             while (freecamKey.wasPressed()) {
                 if (client.currentScreen == null) Freecam.toggle(client);
             }
-            MenuScreen.tickBinds(client);
             Freecam.tick(client);
             Effects.tick(client);
             PostFx.tick(client);
