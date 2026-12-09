@@ -1,7 +1,6 @@
 {
   "required": true,
   "package": "bigdog.mixin",
-  "refmap": "bigdogvisuals-refmap.json",
   "compatibilityLevel": "JAVA_21",
   "client": ["SwingSpeedMixin", "HeldItemMixin", "FovMixin", "SkyMixin", "SkyFogMixin", "PostFxMixin", "HandAuraMixin", "GlintMixin", "LogoMixin", "PanoramaMixin", "TitleMixin", "CameraMouseMixin", "FreecamPlayerMixin"],
   "injectors": { "defaultRequire": 1 }
