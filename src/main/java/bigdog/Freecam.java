@@ -54,7 +54,7 @@ public final class Freecam {
 
     /** Called by the mouse mixin so look input affects the detached camera, not the real player. */
     public static void changeLookDirection(Entity original, double deltaX, double deltaY) {
-        if (camera != null) camera.changeLookDirection(deltaX, deltaY);
+        if (camera != null) camera.changeLookDirection(deltaX * 0.15, deltaY * 0.15);
         else original.changeLookDirection(deltaX, deltaY);
     }
 
