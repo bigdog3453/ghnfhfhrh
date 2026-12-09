@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
@@ -18,12 +20,13 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 
-/** Client-side ESP for blocks and storage in chunks already loaded by Minecraft. */
+/** Incremental, client-loaded-chunk ESP scanner based on YART's EspModule approach. */
 public final class EspFeatures {
     public static boolean blockEsp;
     public static boolean storageEsp;
-    private static final int MAX_CHUNKS_PER_TICK = 4;
-    private static final int MAX_MARKS = 6000;
+    private static final int MAX_CHUNKS_PER_TICK = 3;
+    private static final int MAX_MARKS_PER_TYPE = 5000;
+    private static final int SCAN_RADIUS = 8;
     private static final ArrayDeque<ChunkPos> queue = new ArrayDeque<>();
     private static final Set<Long> queued = new HashSet<>();
     private static final List<Mark> blockMarks = new ArrayList<>();
@@ -32,6 +35,7 @@ public final class EspFeatures {
     private static int lastChunkX = Integer.MIN_VALUE, lastChunkZ = Integer.MIN_VALUE;
     private static long lastRefresh;
     private record Mark(BlockPos pos, int colour) {}
+
     private EspFeatures() {}
 
     public static void tick(MinecraftClient mc) {
@@ -43,30 +47,33 @@ public final class EspFeatures {
         ChunkPos centre = mc.player.getChunkPos();
         long now = System.currentTimeMillis();
         if (Math.abs(centre.x - lastChunkX) > 2 || Math.abs(centre.z - lastChunkZ) > 2
-                || (queue.isEmpty() && now - lastRefresh > 1800)) {
-            enqueueLoadedChunks(mc, centre);
+                || (queue.isEmpty() && now - lastRefresh > 4000)) {
+            enqueueLoadedChunks(world, centre);
             lastChunkX = centre.x; lastChunkZ = centre.z; lastRefresh = now;
         }
         for (int i = 0; i < MAX_CHUNKS_PER_TICK; i++) {
-            ChunkPos pos = queue.pollFirst(); if (pos == null) break;
+            ChunkPos pos = queue.pollFirst();
+            if (pos == null) break;
             queued.remove(pos.toLong());
+            // Never request/generate a chunk: only inspect chunks the client already has.
             if (world.isChunkLoaded(pos.x, pos.z)) scan(world.getChunk(pos.x, pos.z));
         }
     }
 
-    private static void enqueueLoadedChunks(MinecraftClient mc, ChunkPos centre) {
-        int radius = Math.max(2, mc.options.getViewDistance().getValue());
+    private static void enqueueLoadedChunks(ClientWorld world, ChunkPos centre) {
         queue.clear(); queued.clear(); blockMarks.clear(); storageMarks.clear();
-        ClientWorld world = mc.world;
-        for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
-            int cx = centre.x + dx, cz = centre.z + dz;
-            if (!world.isChunkLoaded(cx, cz)) continue;
-            ChunkPos pos = new ChunkPos(cx, cz);
-            if (queued.add(pos.toLong())) queue.addLast(pos);
+        for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
+            for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
+                if (dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS) continue;
+                int cx = centre.x + dx, cz = centre.z + dz;
+                if (!world.isChunkLoaded(cx, cz)) continue;
+                ChunkPos pos = new ChunkPos(cx, cz);
+                if (queued.add(pos.toLong())) queue.addLast(pos);
+            }
         }
     }
 
-    private static boolean isEspBlock(BlockState s) {
+    private static boolean isOre(BlockState s) {
         return s.isOf(Blocks.DIAMOND_ORE) || s.isOf(Blocks.DEEPSLATE_DIAMOND_ORE)
                 || s.isOf(Blocks.EMERALD_ORE) || s.isOf(Blocks.DEEPSLATE_EMERALD_ORE)
                 || s.isOf(Blocks.ANCIENT_DEBRIS) || s.isOf(Blocks.GOLD_ORE) || s.isOf(Blocks.DEEPSLATE_GOLD_ORE)
@@ -75,7 +82,8 @@ public final class EspFeatures {
                 || s.isOf(Blocks.LAPIS_ORE) || s.isOf(Blocks.DEEPSLATE_LAPIS_ORE)
                 || s.isOf(Blocks.REDSTONE_ORE) || s.isOf(Blocks.DEEPSLATE_REDSTONE_ORE);
     }
-    private static int blockColour(BlockState s) {
+
+    private static int oreColour(BlockState s) {
         if (s.isOf(Blocks.DIAMOND_ORE) || s.isOf(Blocks.DEEPSLATE_DIAMOND_ORE)) return 0x45E6FF;
         if (s.isOf(Blocks.EMERALD_ORE) || s.isOf(Blocks.DEEPSLATE_EMERALD_ORE)) return 0x39E879;
         if (s.isOf(Blocks.ANCIENT_DEBRIS)) return 0xD87545;
@@ -85,44 +93,55 @@ public final class EspFeatures {
         if (s.isOf(Blocks.LAPIS_ORE) || s.isOf(Blocks.DEEPSLATE_LAPIS_ORE)) return 0x477CFF;
         return 0xFF5555;
     }
+
     private static boolean isStorage(BlockState s) {
         return s.isOf(Blocks.CHEST) || s.isOf(Blocks.TRAPPED_CHEST) || s.isOf(Blocks.BARREL)
-                || s.isOf(Blocks.SHULKER_BOX) || s.isOf(Blocks.WHITE_SHULKER_BOX) || s.isOf(Blocks.ORANGE_SHULKER_BOX)
-                || s.isOf(Blocks.MAGENTA_SHULKER_BOX) || s.isOf(Blocks.LIGHT_BLUE_SHULKER_BOX)
-                || s.isOf(Blocks.YELLOW_SHULKER_BOX) || s.isOf(Blocks.LIME_SHULKER_BOX) || s.isOf(Blocks.PINK_SHULKER_BOX)
-                || s.isOf(Blocks.GRAY_SHULKER_BOX) || s.isOf(Blocks.LIGHT_GRAY_SHULKER_BOX) || s.isOf(Blocks.CYAN_SHULKER_BOX)
-                || s.isOf(Blocks.PURPLE_SHULKER_BOX) || s.isOf(Blocks.BLUE_SHULKER_BOX) || s.isOf(Blocks.BROWN_SHULKER_BOX)
-                || s.isOf(Blocks.GREEN_SHULKER_BOX) || s.isOf(Blocks.RED_SHULKER_BOX) || s.isOf(Blocks.BLACK_SHULKER_BOX);
+                || s.isOf(Blocks.ENDER_CHEST) || s.isOf(Blocks.HOPPER)
+                || s.getBlock() instanceof ShulkerBoxBlock;
     }
+
+    private static int storageColour(BlockState s) {
+        if (s.isOf(Blocks.TRAPPED_CHEST)) return 0xFF5656;
+        if (s.isOf(Blocks.ENDER_CHEST)) return 0xB45CFF;
+        if (s.isOf(Blocks.HOPPER)) return 0xA7A7A7;
+        return 0xFFB84D;
+    }
+
     private static void scan(WorldChunk chunk) {
-        if (blockEsp) {
-            ChunkSection[] sections = chunk.getSectionArray(); int bottomY = chunk.getBottomY();
-            for (int si = 0; si < sections.length; si++) {
-                ChunkSection section = sections[si];
-                if (section == null || section.isEmpty() || !section.hasAny(EspFeatures::isEspBlock)) continue;
-                int baseY = bottomY + si * 16;
-                for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-                    BlockState state = section.getBlockState(x, y, z);
-                    if (isEspBlock(state) && blockMarks.size() < MAX_MARKS)
-                        blockMarks.add(new Mark(new BlockPos(chunk.getPos().getStartX()+x, baseY+y, chunk.getPos().getStartZ()+z), blockColour(state)));
-                }
+        ChunkSection[] sections = chunk.getSectionArray();
+        int bottomY = chunk.getBottomY();
+        int startX = chunk.getPos().getStartX(), startZ = chunk.getPos().getStartZ();
+        for (int si = 0; si < sections.length; si++) {
+            ChunkSection section = sections[si];
+            if (section == null || section.isEmpty()) continue;
+            int baseY = bottomY + si * 16;
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                BlockState state = section.getBlockState(x, y, z);
+                BlockPos pos = new BlockPos(startX + x, baseY + y, startZ + z);
+                if (blockEsp && blockMarks.size() < MAX_MARKS_PER_TYPE && isOre(state))
+                    blockMarks.add(new Mark(pos, oreColour(state)));
+                if (storageEsp && storageMarks.size() < MAX_MARKS_PER_TYPE && isStorage(state))
+                    storageMarks.add(new Mark(pos, storageColour(state)));
             }
         }
-        if (storageEsp) for (BlockEntity entity : chunk.getBlockEntities().values()) {
-            if (entity != null && isStorage(entity.getCachedState()) && storageMarks.size() < MAX_MARKS)
-                storageMarks.add(new Mark(entity.getPos().toImmutable(), entity.getCachedState().isOf(Blocks.TRAPPED_CHEST) ? 0xFF5656 : 0xB45CFF));
+    }
+
+    public static void render(MatrixStack matrices, VertexConsumerProvider consumers, Vec3d camera) {
+        if ((!blockEsp || blockMarks.isEmpty()) && (!storageEsp || storageMarks.isEmpty())) return;
+        VertexConsumer out = consumers.getBuffer(Glow.layer());
+        float pulse = 0.82f + 0.18f * (float)Math.sin(System.currentTimeMillis() / 300.0);
+        if (blockEsp) drawMarks(matrices, out, blockMarks, camera, pulse);
+        if (storageEsp) drawMarks(matrices, out, storageMarks, camera, pulse);
+    }
+
+    private static void drawMarks(MatrixStack matrices, VertexConsumer out, List<Mark> marks, Vec3d camera, float pulse) {
+        for (Mark mark : marks) {
+            BlockPos p = mark.pos();
+            Glow.box(matrices, out, (float)(p.getX() - camera.x), (float)(p.getY() - camera.y), (float)(p.getZ() - camera.z),
+                    (float)(p.getX() + 1 - camera.x), (float)(p.getY() + 1 - camera.y), (float)(p.getZ() + 1 - camera.z), mark.colour(), pulse);
         }
     }
-    public static void render(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
-        float pulse = 0.82f + 0.18f * (float)Math.sin(System.currentTimeMillis()/300.0);
-        if (blockEsp) for (Mark m : blockMarks) draw(matrices, out, m, camera, pulse);
-        if (storageEsp) for (Mark m : storageMarks) draw(matrices, out, m, camera, pulse);
-    }
-    private static void draw(MatrixStack matrices, VertexConsumer out, Mark mark, Vec3d camera, float pulse) {
-        BlockPos p = mark.pos();
-        Glow.box(matrices, out, (float)(p.getX()-camera.x), (float)(p.getY()-camera.y), (float)(p.getZ()-camera.z),
-                (float)(p.getX()+1-camera.x), (float)(p.getY()+1-camera.y), (float)(p.getZ()+1-camera.z), mark.colour(), pulse);
-    }
+
     private static void clear() {
         queue.clear(); queued.clear(); blockMarks.clear(); storageMarks.clear();
         lastChunkX = Integer.MIN_VALUE; lastChunkZ = Integer.MIN_VALUE; lastRefresh = 0;

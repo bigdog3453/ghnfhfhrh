@@ -15,7 +15,8 @@
     "PanoramaMixin",
     "TitleMixin",
     "CameraMouseMixin",
-    "FreecamPlayerMixin"
+    "FreecamPlayerMixin",
+    "CameraFreecamMixin"
   ],
   "injectors": {
     "defaultRequire": 1

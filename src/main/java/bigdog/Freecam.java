@@ -1,85 +1,100 @@
 package bigdog;
 
-import com.mojang.authlib.GameProfile;
-import java.util.UUID;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
-/** Detached client-side camera. Free Look rotates in place; Freecam also moves. */
+/** YART-style detached camera and independent Free Look camera state. */
 public final class Freecam {
-    private static OtherClientPlayerEntity camera;
-    private static ClientWorld cameraWorld;
+    private static boolean freecam;
     private static boolean freeLook;
+    private static Vec3d position = Vec3d.ZERO, previousPosition = Vec3d.ZERO;
+    private static float yaw, pitch, previousYaw, previousPitch;
+    private static float lookYaw, lookPitch;
+    private static double speed = 1.0;
+    private static final double MIN_SPEED = 0.1, MAX_SPEED = 10.0;
 
     private Freecam() {}
 
-    public static boolean isOn() { return camera != null && !freeLook; }
-    public static boolean isFreeLookOn() { return camera != null && freeLook; }
-    public static boolean shouldFreezePlayer() { return isOn(); }
+    public static boolean isOn() { return freecam; }
+    public static boolean isFreeLookOn() { return freeLook; }
+    public static boolean shouldFreezePlayer() { return freecam; }
 
     public static void toggle(MinecraftClient mc) {
-        if (camera != null) disable(mc); else enable(mc, false);
+        if (freecam) disable(mc); else enableFreecam(mc);
     }
 
     public static void toggleFreeLook(MinecraftClient mc) {
-        if (isFreeLookOn()) disable(mc);
-        else {
-            if (camera != null) disable(mc);
-            enable(mc, true);
-        }
+        if (freeLook) { freeLook = false; return; }
+        if (freecam) freecam = false;
+        if (mc.player == null) return;
+        freeLook = true;
+        lookYaw = mc.player.getYaw();
+        lookPitch = mc.player.getPitch();
     }
 
-    private static void enable(MinecraftClient mc, boolean lookOnly) {
+    private static void enableFreecam(MinecraftClient mc) {
         if (mc.player == null || mc.world == null) return;
-        cameraWorld = mc.world;
-        GameProfile profile = new GameProfile(UUID.randomUUID(), "BigDogCamera");
-        camera = new OtherClientPlayerEntity(cameraWorld, profile);
-        camera.copyPositionAndRotation(mc.player);
-        camera.setHeadYaw(mc.player.getHeadYaw());
-        camera.setBodyYaw(mc.player.getBodyYaw());
-        freeLook = lookOnly;
-        mc.setCameraEntity(camera);
+        freeLook = false;
+        freecam = true;
+        ClientPlayerEntity player = mc.player;
+        yaw = previousYaw = player.getYaw();
+        pitch = previousPitch = player.getPitch();
+        position = previousPosition = mc.gameRenderer.getCamera().getPos();
+        speed = 1.0;
     }
 
     public static void disable(MinecraftClient mc) {
-        if (mc.player != null) mc.setCameraEntity(mc.player);
-        else if (mc.getCameraEntity() == camera) mc.setCameraEntity(null);
-        camera = null;
-        cameraWorld = null;
+        freecam = false;
         freeLook = false;
     }
 
-    /** Called by the mouse mixin so look input affects the detached camera, not the real player. */
-    public static void changeLookDirection(Entity original, double deltaX, double deltaY) {
-        if (camera != null) camera.changeLookDirection(deltaX * 0.15, deltaY * 0.15);
-        else original.changeLookDirection(deltaX, deltaY);
+    public static void changeLookDirection(ClientPlayerEntity player, double dx, double dy) {
+        if (freecam) turnFreecam(dx * 0.15, dy * 0.15);
+        else if (freeLook) turnFreeLook(dx * 0.15, dy * 0.15);
+        else player.changeLookDirection(dx, dy);
+    }
+
+    private static void turnFreecam(double dx, double dy) {
+        yaw += (float) dx;
+        pitch = MathHelper.clamp(pitch + (float) dy, -90.0F, 90.0F);
+        previousYaw = yaw; previousPitch = pitch;
+    }
+
+    private static void turnFreeLook(double dx, double dy) {
+        lookYaw += (float) dx;
+        lookPitch = MathHelper.clamp(lookPitch + (float) dy, -90.0F, 90.0F);
+    }
+
+    public static void scroll(double amount) {
+        if (freecam) speed = MathHelper.clamp(speed + amount * 0.25 * speed, MIN_SPEED, MAX_SPEED);
     }
 
     public static void tick(MinecraftClient mc) {
-        if (camera == null) return;
-        if (mc.player == null || mc.world == null || mc.world != cameraWorld) {
-            disable(mc);
-            return;
-        }
-        if (mc.currentScreen != null || freeLook) return;
-
-        float forward = (mc.options.forwardKey.isPressed() ? 1f : 0f)
-                - (mc.options.backKey.isPressed() ? 1f : 0f);
-        float strafe = (mc.options.rightKey.isPressed() ? 1f : 0f)
-                - (mc.options.leftKey.isPressed() ? 1f : 0f);
-        float length = MathHelper.sqrt(forward * forward + strafe * strafe);
-        if (length > 0) { forward /= length; strafe /= length; }
-
-        double speed = mc.options.sprintKey.isPressed() ? 0.9 : 0.45;
-        float yaw = camera.getYaw() * 0.017453292F;
-        double dx = (-MathHelper.sin(yaw) * forward + MathHelper.cos(yaw) * strafe) * speed;
-        double dz = ( MathHelper.cos(yaw) * forward + MathHelper.sin(yaw) * strafe) * speed;
-        double dy = (mc.options.jumpKey.isPressed() ? speed : 0)
-                - (mc.options.sneakKey.isPressed() ? speed : 0);
-        camera.setPosition(camera.getX() + dx, camera.getY() + dy, camera.getZ() + dz);
-        camera.setVelocity(0, 0, 0);
+        if (!freecam) return;
+        if (mc.player == null || mc.world == null) { disable(mc); return; }
+        if (mc.currentScreen != null || mc.isPaused()) return;
+        var options = mc.options;
+        double step = (options.sprintKey.isPressed() ? 1.0 : 0.5) * speed;
+        Vec3d forward = Vec3d.fromPolar(0.0F, yaw);
+        Vec3d side = Vec3d.fromPolar(0.0F, yaw + 90.0F);
+        int f = (options.forwardKey.isPressed() ? 1 : 0) - (options.backKey.isPressed() ? 1 : 0);
+        int s = (options.rightKey.isPressed() ? 1 : 0) - (options.leftKey.isPressed() ? 1 : 0);
+        double dx = (forward.x * f + side.x * s) * step;
+        double dz = (forward.z * f + side.z * s) * step;
+        if (f != 0 && s != 0) { dx /= Math.sqrt(2); dz /= Math.sqrt(2); }
+        double dy = (options.jumpKey.isPressed() ? step : 0) - (options.sneakKey.isPressed() ? step : 0);
+        previousPosition = position;
+        position = position.add(dx, dy, dz);
+        previousYaw = yaw; previousPitch = pitch;
     }
+
+    public static boolean isFreecamActive() { return freecam; }
+    public static boolean isFreeLookActive() { return freeLook; }
+    public static Vec3d cameraPosition(float tickDelta) { return previousPosition.lerp(position, tickDelta); }
+    public static float cameraYaw(float tickDelta) { return MathHelper.lerp(tickDelta, previousYaw, yaw); }
+    public static float cameraPitch(float tickDelta) { return MathHelper.lerp(tickDelta, previousPitch, pitch); }
+    public static float freeLookYaw() { return lookYaw; }
+    public static float freeLookPitch() { return lookPitch; }
 }
