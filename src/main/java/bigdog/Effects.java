@@ -187,7 +187,7 @@ public class Effects {
         // Debug-filled-box rendering keeps the chunk markers legible against
         // terrain. Player outlines remain on the ordinary depth-tested layer.
         ChunkFinder.render(matrices, out, consumers.getBuffer(RenderLayers.debugFilledBox()), camera);
-        EspFeatures.render(matrices, out, camera);
+        EspFeatures.render(matrices, consumers, camera);
     }
 
     // ---- Zoom and custom FOV ----

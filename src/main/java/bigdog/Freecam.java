@@ -41,7 +41,7 @@ public final class Freecam {
         ClientPlayerEntity player = mc.player;
         yaw = previousYaw = player.getYaw();
         pitch = previousPitch = player.getPitch();
-        position = previousPosition = mc.gameRenderer.getCamera().getPos();
+        position = previousPosition = mc.gameRenderer.getCamera().getCameraPos();
         speed = 1.0;
     }
 
