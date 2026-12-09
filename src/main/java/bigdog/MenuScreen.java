@@ -40,7 +40,7 @@ public class MenuScreen extends Screen {
         if (mc.getWindow() == null || mc.currentScreen instanceof MenuScreen) return;
         for (Map.Entry<String, Integer> entry : BINDS.entrySet()) {
             int key = entry.getValue();
-            boolean down = InputUtil.isKeyPressed(mc.getWindow().getHandle(), key);
+            boolean down = InputUtil.isKeyPressed(mc.getWindow(), key);
             if (down && HELD_BINDS.add(key)) {
                 for (Modules.Module module : Modules.ALL) {
                     if (module.name().equals(entry.getKey())) { module.click().run(); break; }
