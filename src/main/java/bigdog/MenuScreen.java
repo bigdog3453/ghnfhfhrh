@@ -15,7 +15,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.text.Text;
-import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
 /** Orchard-inspired BigDog menu. Existing module instances remain the source of truth. */
@@ -24,7 +23,7 @@ public class MenuScreen extends Screen {
     private static final String[] NAV = {"Combat", "Movement", "Player", "Render", "Hud", "Editor", "Configs", "Themes", "Settings"};
     private static final Map<String, Integer> BINDS = new HashMap<>();
     private static final Set<Integer> HELD_BINDS = new HashSet<>();
-    private static final int BG = 0xFF171923, PANEL = 0xFF242733, CARD = 0xFF2B2F3C;
+    private static final int BG = 0xFF171923, CARD = 0xFF2B2F3C;
     private static final int MUTED = 0xFF9297A8, ACCENT = 0xFFE35BCB, ACCENT2 = 0xFF9B59D0;
 
     private String page = "Combat";
@@ -92,10 +91,18 @@ public class MenuScreen extends Screen {
         ctx.fill(x, y, x + SIDEBAR, y + h, 0xFF1D202B);
         ctx.fill(x + SIDEBAR - 1, y, x + SIDEBAR, y + h, 0xFF303442);
 
-        ctx.drawTextWithShadow(textRenderer, "Orchard", x + 18, y + 16, ACCENT);
-        ctx.drawText(textRenderer, "BIGDOG VISUALS", x + 20, y + 37, MUTED, false);
+        // Reuse the BigDog title-screen wordmark styling in the GUI header.
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(x + 19, y + 14);
+        ctx.getMatrices().scale(1.35f, 1.35f);
+        String brand = "BigDog Client";
+        int brandWidth = textRenderer.getWidth(brand);
+        ctx.drawText(textRenderer, brand, 1, 1, 0xFF9D4EDD, false);
+        ctx.drawTextWithShadow(textRenderer, brand, 0, 0, 0xFFFFFFFF);
+        ctx.getMatrices().popMatrix();
+        ctx.drawText(textRenderer, "VISUALS  /  CLIENT", x + 20, y + 37, MUTED, false);
         rounded(ctx, x + 12, y + 60, SIDEBAR - 24, 27, 0xFF303440);
-        ctx.drawText(textRenderer, search.isEmpty() ? "⌕  Search modules" : "⌕  " + search, x + 22, y + 69, 0xFFB8BBC8, false);
+        ctx.drawText(textRenderer, search.isEmpty() ? "Search modules..." : search, x + 22, y + 69, 0xFFB8BBC8, false);
 
         int navY = y + 104;
         for (String item : NAV) {
@@ -159,6 +166,10 @@ public class MenuScreen extends Screen {
         int w = Math.min(900, width - 24), h = Math.min(560, height - 24);
         int x = (width - w) / 2, y = (height - h) / 2;
         int mx = (int) click.x(), my = (int) click.y();
+        if (mx >= x + 12 && mx < x + SIDEBAR - 12 && my >= y + 60 && my <= y + 87) {
+            searching = true;
+            return true;
+        }
         if (mx >= x + 10 && mx < x + SIDEBAR - 10 && my >= y + 100 && my < y + h - 35) {
             int index = (my - (y + 100)) / 34;
             if (index >= 0 && index < NAV.length) { page = NAV[index]; scroll = 0; waitingForBind = null; return true; }
@@ -198,8 +209,12 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (searching) {
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) search = search.substring(0, search.length() - 1);
-            else if (keyCode == GLFW.GLFW_KEY_ESCAPE) searching = false;
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+                search = search.substring(0, search.length() - 1);
+                scroll = 0;
+            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
+                searching = false;
+            }
             return true;
         }
         return super.keyPressed(input);
