@@ -21,6 +21,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 /** Combat modules for BigDogVisuals (1.21.11 Yarn mappings). */
 public final class CombatModules {
@@ -154,7 +155,7 @@ public final class CombatModules {
         if (player == null || world == null || mc.interactionManager == null) return;
 
         // Respawn anchors explode outside the Nether
-        if (world.getDimension().respawnAnchorWorks()) return;
+        if (world.getRegistryKey() == World.NETHER) return;
 
         PlayerEntity target = findNearestTarget(world, player, anchorRange + 2.0);
         if (target == null) return;
