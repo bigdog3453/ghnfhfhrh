@@ -171,6 +171,43 @@ public final class Glow {
         }
     }
 
+    // Thin camera-relative beam used by ESP tracers. Width is measured in world blocks.
+    public static void beam(MatrixStack matrices, VertexConsumer out,
+                            double x0, double y0, double z0, double x1, double y1, double z1,
+                            float width, int colour) {
+        double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length < 1.0e-4) return;
+        dx /= length; dy /= length; dz /= length;
+        double rx = Math.abs(dy) > 0.92 ? 1.0 : 0.0;
+        double ry = Math.abs(dy) > 0.92 ? 0.0 : 1.0;
+        double rz = 0.0;
+        double ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
+        double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux = ux / ul * width; uy = uy / ul * width; uz = uz / ul * width;
+        double vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+        MatrixStack.Entry e = matrices.peek();
+        int c = argb(colour, 0.92f);
+        float[][] p = new float[8][3];
+        for (int end = 0; end < 2; end++) {
+            double cx = end == 0 ? x0 : x1, cy = end == 0 ? y0 : y1, cz = end == 0 ? z0 : z1;
+            for (int corner = 0; corner < 4; corner++) {
+                double su = (corner == 0 || corner == 3) ? -1 : 1;
+                double sv = corner < 2 ? -1 : 1;
+                int i = end * 4 + corner;
+                p[i][0] = (float)(cx + su * ux + sv * vx);
+                p[i][1] = (float)(cy + su * uy + sv * vy);
+                p[i][2] = (float)(cz + su * uz + sv * vz);
+            }
+        }
+        int[][] faces = {{0,1,2,3},{4,7,6,5},{0,4,5,1},{1,5,6,2},{2,6,7,3},{3,7,4,0}};
+        for (int[] f : faces) quad(e, out,
+                p[f[0]][0],p[f[0]][1],p[f[0]][2],c,
+                p[f[1]][0],p[f[1]][1],p[f[1]][2],c,
+                p[f[2]][0],p[f[2]][1],p[f[2]][2],c,
+                p[f[3]][0],p[f[3]][1],p[f[3]][2],c);
+    }
+
     private static void quad(MatrixStack.Entry e, VertexConsumer out,
                              float x1, float y1, float z1, int c1, float x2, float y2, float z2, int c2,
                              float x3, float y3, float z3, int c3, float x4, float y4, float z4, int c4) {
