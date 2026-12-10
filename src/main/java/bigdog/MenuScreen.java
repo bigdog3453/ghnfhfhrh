@@ -13,18 +13,20 @@ import net.minecraft.util.Util;
 
 public class MenuScreen extends Screen {
     private static final Identifier BACKDROP = Identifier.of("bigdogvisuals", "textures/gui/dusk_backdrop.png");
-    private static final String[] TITLES = {"Hand & Combat", "Cosmetics", "World"};
+    private static final String[] TITLES = {"Hand & Visuals", "Cosmetics", "World & ESP", "Combat", "Cheat"};
     private static final String[][] COLUMNS = {
             {"Hit Effects", "Swing Animation", "Old Blockhit", "Sword Skin", "Hand Pose", "3D Hand",
-                    "Hand Aura", "Custom Glint", "Glint Speed", "Glint Size"},
+                    "Hand Aura", "Custom Glint", "Glint Speed", "Glint Size", "Fullbright", "Custom FOV"},
             {"Halo", "Devil Horns", "Wings", "Cape", "Cosmetic Glow", "Floating Orbs", "Trails",
-                    "Jump Circles", "Custom Crosshair", "Damage Tint"},
-            {"Fullbright", "Zoom (hold C)", "Custom FOV", "Sky Colours", "Sky", "Motion Blur",
-                    "Color Grading", "Cluster Highlight", "Chunk Finder",
-                    "Block ESP", "Storage ESP", "Freecam (K)", "Free Look"}};
+                    "Jump Circles", "Custom Crosshair", "Damage Tint", "Sky Colours", "Sky"},
+            {"Block ESP", "Storage ESP", "Block Tracers", "Storage Tracers", "Block ESP Color",
+                    "Storage ESP Color", "Tracer Width", "ESP Distance", "Cluster Highlight",
+                    "Chunk Finder", "Freecam (K)", "Free Look", "Zoom (hold C)", "Motion Blur", "Color Grading"},
+            {"Auto Crystal", "Auto Anchor", "Safe Anchor", "Auto Totem"},
+            {"Fly", "Fly Speed", "Boat Fly", "TP Forward", "Click Teleport", "Ancient Debris", "Debris Tracers"}};
 
-    private static final int W = 148, ROW = 17, GAP = 8, HEAD = 22, TITLE = 30;
-    private static final int TOTAL_W = W * 3 + GAP * 2, TOTAL_H = TITLE + HEAD + ROW * 13 + 6;
+    private static final int W = 144, ROW = 17, GAP = 7, HEAD = 22, TITLE = 30;
+    private static final int TOTAL_W = W * 5 + GAP * 4, TOTAL_H = TITLE + HEAD + ROW * 15 + 6;
 
     // Where each panel is, whether it is folded away, and which is in front
     private static final Panels PANELS = new Panels(W + GAP, TITLE);
@@ -120,7 +122,7 @@ public class MenuScreen extends Screen {
             int rows = PANELS.folded[column] ? 0 : COLUMNS[column].length;
             ctx.createNewRootLayer(); // so a panel in front covers the one behind
             // each panel slides up a little after the one before
-            float own = Math.max(0f, Math.min(1f, ease * 1.4f - column * 0.2f));
+            float own = Math.max(0f, Math.min(1f, ease * 1.4f - column * 0.15f));
             int top = PANELS.y[column] + (int) ((1f - own) * 24f);
             int bottom = top + HEAD + ROW * rows + (rows > 0 ? 4 : -3);
             glow(ctx, x, top, x + W, bottom, 0.8f * pulse * own);

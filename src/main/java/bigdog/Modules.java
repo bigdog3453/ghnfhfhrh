@@ -1,8 +1,10 @@
 package bigdog;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import net.minecraft.client.MinecraftClient;
 
 public class Modules {
     public record Module(String name, Supplier<String> label, BooleanSupplier on, Runnable click) {}
@@ -62,17 +64,40 @@ public class Modules {
         toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow),
         toggle("Cluster Highlight", () -> ClusterHighlight.on, () -> ClusterHighlight.on = !ClusterHighlight.on),
         toggle("Chunk Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on),
+
+        // ESP & Tracers
         toggle("Block ESP", () -> EspFeatures.blockEsp, () -> EspFeatures.blockEsp = !EspFeatures.blockEsp),
         toggle("Storage ESP", () -> EspFeatures.storageEsp, () -> EspFeatures.storageEsp = !EspFeatures.storageEsp),
-        toggle("Block ESP Tracers", () -> EspFeatures.blockTracers, () -> EspFeatures.blockTracers = !EspFeatures.blockTracers),
-        toggle("Storage ESP Tracers", () -> EspFeatures.storageTracers, () -> EspFeatures.storageTracers = !EspFeatures.storageTracers),
-        toggle("Block ESP Boxes", () -> EspFeatures.blockBoxes, () -> EspFeatures.blockBoxes = !EspFeatures.blockBoxes),
-        toggle("Storage ESP Boxes", () -> EspFeatures.storageBoxes, () -> EspFeatures.storageBoxes = !EspFeatures.storageBoxes),
-        choice("ESP Tracer Thickness", () -> String.format(java.util.Locale.ROOT, "%.3f", EspFeatures.tracerThickness),
-                () -> true, () -> EspFeatures.tracerThickness = EspFeatures.tracerThickness >= 0.08f ? 0.02f : EspFeatures.tracerThickness + 0.02f),
-        choice("ESP Distance", () -> (int)EspFeatures.maxDistance + " blocks", () -> true,
+        toggle("Block Tracers", () -> EspFeatures.blockTracers, () -> EspFeatures.blockTracers = !EspFeatures.blockTracers),
+        toggle("Storage Tracers", () -> EspFeatures.storageTracers, () -> EspFeatures.storageTracers = !EspFeatures.storageTracers),
+        choice("Block ESP Color", () -> EspFeatures.COLOR_NAMES[EspFeatures.blockColorIndex], () -> EspFeatures.blockColorIndex > 0,
+                () -> EspFeatures.blockColorIndex = (EspFeatures.blockColorIndex + 1) % EspFeatures.COLOR_NAMES.length),
+        choice("Storage ESP Color", () -> EspFeatures.COLOR_NAMES[EspFeatures.storageColorIndex], () -> EspFeatures.storageColorIndex > 0,
+                () -> EspFeatures.storageColorIndex = (EspFeatures.storageColorIndex + 1) % EspFeatures.COLOR_NAMES.length),
+        choice("Tracer Width", () -> String.format(Locale.ROOT, "%.3f", EspFeatures.tracerThickness),
+                () -> true, () -> EspFeatures.tracerThickness = EspFeatures.tracerThickness >= 0.08f ? 0.02f : EspFeatures.tracerThickness + 0.015f),
+        choice("ESP Distance", () -> (int) EspFeatures.maxDistance + "m", () -> true,
                 () -> EspFeatures.maxDistance = EspFeatures.maxDistance >= 256 ? 32 : EspFeatures.maxDistance + 32),
-        toggle("Freecam (K)", Freecam::isOn, () -> Freecam.toggle(net.minecraft.client.MinecraftClient.getInstance())),
-        toggle("Free Look", Freecam::isFreeLookOn, () -> Freecam.toggleFreeLook(net.minecraft.client.MinecraftClient.getInstance()))
+
+        // Camera
+        toggle("Freecam (K)", Freecam::isOn, () -> Freecam.toggle(MinecraftClient.getInstance())),
+        toggle("Free Look", Freecam::isFreeLookOn, () -> Freecam.toggleFreeLook(MinecraftClient.getInstance())),
+
+        // Combat Tab
+        toggle("Auto Crystal", () -> CombatModules.autoCrystal, () -> CombatModules.autoCrystal = !CombatModules.autoCrystal),
+        toggle("Auto Anchor", () -> CombatModules.autoAnchor, () -> CombatModules.autoAnchor = !CombatModules.autoAnchor),
+        toggle("Safe Anchor", () -> CombatModules.safeAnchor, () -> CombatModules.safeAnchor = !CombatModules.safeAnchor),
+        toggle("Auto Totem", () -> CombatModules.autoTotem, () -> CombatModules.autoTotem = !CombatModules.autoTotem),
+
+        // Cheat Tab
+        toggle("Fly", () -> CheatModules.fly, () -> CheatModules.fly = !CheatModules.fly),
+        choice("Fly Speed", () -> String.format(Locale.ROOT, "%.1fx", CheatModules.flySpeed), () -> CheatModules.fly,
+                () -> CheatModules.flySpeed = CheatModules.flySpeed >= 3.0 ? 0.6 : Math.round((CheatModules.flySpeed + 0.4) * 10.0) / 10.0),
+        toggle("Boat Fly", () -> CheatModules.boatFly, () -> CheatModules.boatFly = !CheatModules.boatFly),
+        choice("TP Forward", () -> (int) CheatModules.tpStepDistance + "m", () -> false,
+                () -> CheatModules.tpForward(MinecraftClient.getInstance())),
+        toggle("Click Teleport", () -> CheatModules.clickTp, () -> CheatModules.clickTp = !CheatModules.clickTp),
+        toggle("Ancient Debris", () -> CheatModules.debrisFinder, () -> CheatModules.debrisFinder = !CheatModules.debrisFinder),
+        toggle("Debris Tracers", () -> CheatModules.debrisTracers, () -> CheatModules.debrisTracers = !CheatModules.debrisTracers)
     );
 }

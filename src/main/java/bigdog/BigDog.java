@@ -127,6 +127,8 @@ public class BigDog implements ClientModInitializer {
             ClusterHighlight.tick(client);
             ChunkFinder.tick(client);
             EspFeatures.tick(client);
+            CombatModules.tick(client);
+            CheatModules.tick(client);
             if (client.player == null) return;
             boolean onGround = client.player.isOnGround();
             if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0) {

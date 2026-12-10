@@ -188,6 +188,7 @@ public class Effects {
         // terrain. Player outlines remain on the ordinary depth-tested layer.
         ChunkFinder.render(matrices, out, consumers.getBuffer(RenderLayers.debugFilledBox()), camera);
         EspFeatures.render(matrices, consumers, camera);
+        CheatModules.render(matrices, consumers, camera);
     }
 
     // ---- Zoom and custom FOV ----

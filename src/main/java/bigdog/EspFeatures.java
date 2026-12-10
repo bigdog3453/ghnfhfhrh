@@ -11,7 +11,6 @@ import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
@@ -31,8 +30,12 @@ public final class EspFeatures {
     public static boolean storageBoxes = true;
     public static float tracerThickness = 0.035f;
     public static double maxDistance = 128.0;
-    public static int blockColour = 0x45E6FF;
-    public static int storageColour = 0xFFB84D;
+
+    public static final String[] COLOR_NAMES = {"Ore/Type", "Cyan", "Purple", "Green", "Gold", "Red", "White"};
+    public static final int[] COLOR_VALUES = {0, 0x45E6FF, 0xB45CFF, 0x39E879, 0xFFD34E, 0xFF4D4D, 0xFFFFFF};
+    public static int blockColorIndex = 0;
+    public static int storageColorIndex = 0;
+
     private static final int MAX_CHUNKS_PER_TICK = 3;
     private static final int MAX_MARKS_PER_TYPE = 5000;
     private static final int SCAN_RADIUS = 8;
@@ -64,7 +67,6 @@ public final class EspFeatures {
             ChunkPos pos = queue.pollFirst();
             if (pos == null) break;
             queued.remove(pos.toLong());
-            // Never request/generate a chunk: only inspect chunks the client already has.
             if (world.isChunkLoaded(pos.x, pos.z)) scan(world.getChunk(pos.x, pos.z));
         }
     }
@@ -141,8 +143,8 @@ public final class EspFeatures {
         float pulse = 0.82f + 0.18f * (float)Math.sin(System.currentTimeMillis() / 300.0);
         MinecraftClient mc = MinecraftClient.getInstance();
         Vec3d start = mc.player == null ? camera : mc.player.getEyePos().add(mc.player.getRotationVector().multiply(0.12));
-        if (blockEsp) drawMarks(matrices, out, blockMarks, camera, start, pulse, blockBoxes, blockTracers, 0);
-        if (storageEsp) drawMarks(matrices, out, storageMarks, camera, start, pulse, storageBoxes, storageTracers, 0);
+        if (blockEsp) drawMarks(matrices, out, blockMarks, camera, start, pulse, blockBoxes, blockTracers, COLOR_VALUES[blockColorIndex]);
+        if (storageEsp) drawMarks(matrices, out, storageMarks, camera, start, pulse, storageBoxes, storageTracers, COLOR_VALUES[storageColorIndex]);
     }
 
     private static void drawMarks(MatrixStack matrices, VertexConsumer out, List<Mark> marks, Vec3d camera,
