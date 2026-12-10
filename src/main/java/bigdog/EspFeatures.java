@@ -24,6 +24,12 @@ import net.minecraft.world.chunk.WorldChunk;
 public final class EspFeatures {
     public static boolean blockEsp;
     public static boolean storageEsp;
+    public static boolean blockTracers = true;
+    public static boolean storageTracers = true;
+    public static int blockColour = 0x45E6FF;
+    public static int storageColour = 0xFFB84D;
+    public static int tracerThickness = 3; // tenths of a block
+    public static int maxDistance = 128;
     private static final int MAX_CHUNKS_PER_TICK = 3;
     private static final int MAX_MARKS_PER_TYPE = 5000;
     private static final int SCAN_RADIUS = 8;
@@ -130,15 +136,37 @@ public final class EspFeatures {
         if ((!blockEsp || blockMarks.isEmpty()) && (!storageEsp || storageMarks.isEmpty())) return;
         VertexConsumer out = consumers.getBuffer(Glow.layer());
         float pulse = 0.82f + 0.18f * (float)Math.sin(System.currentTimeMillis() / 300.0);
-        if (blockEsp) drawMarks(matrices, out, blockMarks, camera, pulse);
-        if (storageEsp) drawMarks(matrices, out, storageMarks, camera, pulse);
+        if (blockEsp) drawMarks(matrices, out, blockMarks, camera, pulse, blockColour, blockTracers);
+        if (storageEsp) drawMarks(matrices, out, storageMarks, camera, pulse, storageColour, storageTracers);
     }
 
-    private static void drawMarks(MatrixStack matrices, VertexConsumer out, List<Mark> marks, Vec3d camera, float pulse) {
+    private static void drawMarks(MatrixStack matrices, VertexConsumer out, List<Mark> marks, Vec3d camera,
+                                  float pulse, int customColour, boolean tracers) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) return;
+        Vec3d eye = mc.player.getCameraPosVec(1.0f);
+        double maxSq = (double) maxDistance * maxDistance;
+        float half = Math.max(0.01f, tracerThickness / 100.0f);
+        int tracerCount = 0;
         for (Mark mark : marks) {
             BlockPos p = mark.pos();
+            Vec3d centre = Vec3d.ofCenter(p);
+            if (eye.squaredDistanceTo(centre) > maxSq) continue;
+            int colour = customColour == 0 ? mark.colour() : customColour;
             Glow.box(matrices, out, (float)(p.getX() - camera.x), (float)(p.getY() - camera.y), (float)(p.getZ() - camera.z),
-                    (float)(p.getX() + 1 - camera.x), (float)(p.getY() + 1 - camera.y), (float)(p.getZ() + 1 - camera.z), mark.colour(), pulse);
+                    (float)(p.getX() + 1 - camera.x), (float)(p.getY() + 1 - camera.y), (float)(p.getZ() + 1 - camera.z), colour, pulse);
+            if (tracers && tracerCount++ < 64) {
+                double x0 = eye.x - camera.x, y0 = eye.y - camera.y, z0 = eye.z - camera.z;
+                double x1 = centre.x - camera.x, y1 = centre.y - camera.y, z1 = centre.z - camera.z;
+                double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+                int steps = Math.max(1, (int) (Math.sqrt(dx * dx + dy * dy + dz * dz) / 2.0));
+                for (int step = 0; step <= steps; step++) {
+                    float t = step / (float) steps;
+                    float cx = (float) (x0 + dx * t), cy = (float) (y0 + dy * t), cz = (float) (z0 + dz * t);
+                    Glow.box(matrices, out, cx - half, cy - half, cz - half,
+                            cx + half, cy + half, cz + half, colour, pulse * 0.65f);
+                }
+            }
         }
     }
 

@@ -21,10 +21,11 @@ public class MenuScreen extends Screen {
                     "Jump Circles", "Custom Crosshair", "Damage Tint"},
             {"Fullbright", "Zoom (hold C)", "Custom FOV", "Sky Colours", "Sky", "Motion Blur",
                     "Color Grading", "Cluster Highlight", "Chunk Finder",
-                    "Block ESP", "Storage ESP", "Freecam (K)", "Free Look"}};
+                    "Block ESP", "Storage ESP", "Block Tracers", "Storage Tracers", "Tracer Thickness",
+                    "ESP Distance", "Block ESP Colour", "Storage ESP Colour", "Freecam (K)", "Free Look"}};
 
     private static final int W = 148, ROW = 17, GAP = 8, HEAD = 22, TITLE = 30;
-    private static final int TOTAL_W = W * 3 + GAP * 2, TOTAL_H = TITLE + HEAD + ROW * 13 + 6;
+    private static final int TOTAL_W = W * 3 + GAP * 2, TOTAL_H = TITLE + HEAD + ROW * 20 + 6;
 
     // Where each panel is, whether it is folded away, and which is in front
     private static final Panels PANELS = new Panels(W + GAP, TITLE);

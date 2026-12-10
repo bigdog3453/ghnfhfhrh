@@ -15,6 +15,19 @@ public class Modules {
         return new Module(name, () -> name + ": " + value.get(), on, click);
     }
 
+    private static final int[] ESP_COLOURS = {0x45E6FF, 0x39E879, 0xD87545, 0xFFD34E, 0xB45CFF, 0xFF5C9D, 0xFFFFFF};
+    private static int nextColour(int current) {
+        for (int i = 0; i < ESP_COLOURS.length; i++) if (ESP_COLOURS[i] == current) return ESP_COLOURS[(i + 1) % ESP_COLOURS.length];
+        return ESP_COLOURS[0];
+    }
+    private static String colourName(int colour) {
+        return switch (colour) {
+            case 0x45E6FF -> "Cyan"; case 0x39E879 -> "Green"; case 0xD87545 -> "Copper";
+            case 0xFFD34E -> "Gold"; case 0xB45CFF -> "Purple"; case 0xFF5C9D -> "Pink";
+            default -> "White";
+        };
+    }
+
     public static final List<Module> ALL = List.of(
         toggle("Fullbright", () -> BigDog.fullbright, () -> BigDog.fullbright = !BigDog.fullbright),
         toggle("Custom Crosshair", () -> BigDog.crosshair, () -> BigDog.crosshair = !BigDog.crosshair),
@@ -64,6 +77,16 @@ public class Modules {
         toggle("Chunk Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on),
         toggle("Block ESP", () -> EspFeatures.blockEsp, () -> EspFeatures.blockEsp = !EspFeatures.blockEsp),
         toggle("Storage ESP", () -> EspFeatures.storageEsp, () -> EspFeatures.storageEsp = !EspFeatures.storageEsp),
+        toggle("Block Tracers", () -> EspFeatures.blockTracers, () -> EspFeatures.blockTracers = !EspFeatures.blockTracers),
+        toggle("Storage Tracers", () -> EspFeatures.storageTracers, () -> EspFeatures.storageTracers = !EspFeatures.storageTracers),
+        choice("Tracer Thickness", () -> (EspFeatures.tracerThickness / 10.0) + " blocks", () -> true,
+                () -> EspFeatures.tracerThickness = EspFeatures.tracerThickness >= 10 ? 1 : EspFeatures.tracerThickness + 1),
+        choice("ESP Distance", () -> EspFeatures.maxDistance + " blocks", () -> true,
+                () -> EspFeatures.maxDistance = EspFeatures.maxDistance >= 256 ? 32 : EspFeatures.maxDistance + 32),
+        choice("Block ESP Colour", () -> colourName(EspFeatures.blockColour), () -> true,
+                () -> EspFeatures.blockColour = nextColour(EspFeatures.blockColour)),
+        choice("Storage ESP Colour", () -> colourName(EspFeatures.storageColour), () -> true,
+                () -> EspFeatures.storageColour = nextColour(EspFeatures.storageColour)),
         toggle("Freecam (K)", Freecam::isOn, () -> Freecam.toggle(net.minecraft.client.MinecraftClient.getInstance())),
         toggle("Free Look", Freecam::isFreeLookOn, () -> Freecam.toggleFreeLook(net.minecraft.client.MinecraftClient.getInstance()))
     );
