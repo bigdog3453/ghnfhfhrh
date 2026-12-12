@@ -16,7 +16,7 @@ public final class WorldProjection {
 
     public static void capture(Camera camera, Matrix4f view, Matrix4f projection) {
         VIEW_PROJECTION.set(projection).mul(view);
-        cameraPos = camera.getPos();
+        cameraPos = camera.getCameraPos();
         org.joml.Vector3f f = new org.joml.Vector3f(0, 0, -1).rotate(camera.getRotation());
         forward = new Vec3d(f.x, f.y, f.z);
         ready = true;
