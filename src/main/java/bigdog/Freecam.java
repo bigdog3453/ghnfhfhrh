@@ -26,9 +26,12 @@ public final class Freecam {
     }
 
     public static void toggleFreeLook(MinecraftClient mc) {
-        if (freeLook) { freeLook = false; return; }
+        if (freeLook) {
+            freeLook = false;
+            return;
+        }
+        if (mc.player == null || mc.world == null) return;
         if (freecam) freecam = false;
-        if (mc.player == null) return;
         freeLook = true;
         lookYaw = mc.player.getYaw();
         lookPitch = mc.player.getPitch();

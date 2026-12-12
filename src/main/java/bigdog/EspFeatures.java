@@ -72,7 +72,19 @@ public final class EspFeatures {
     }
 
     private static void enqueueLoadedChunks(ClientWorld world, ChunkPos centre) {
-        queue.clear(); queued.clear(); blockMarks.clear(); storageMarks.clear();
+        // Keep the last completed scan visible while the next batch is scanned.
+        // Each chunk is replaced atomically inside scan(), so marks never blink out.
+        queue.clear(); queued.clear();
+        blockMarks.removeIf(mark -> {
+            int dx = (mark.pos().getX() >> 4) - centre.x;
+            int dz = (mark.pos().getZ() >> 4) - centre.z;
+            return dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS;
+        });
+        storageMarks.removeIf(mark -> {
+            int dx = (mark.pos().getX() >> 4) - centre.x;
+            int dz = (mark.pos().getZ() >> 4) - centre.z;
+            return dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS;
+        });
         for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
             for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
                 if (dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS) continue;
@@ -119,6 +131,11 @@ public final class EspFeatures {
     }
 
     private static void scan(WorldChunk chunk) {
+        // Replace only this chunk's cached marks; do not clear the entire ESP list.
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
+        blockMarks.removeIf(mark -> (mark.pos().getX() >> 4) == chunkX && (mark.pos().getZ() >> 4) == chunkZ);
+        storageMarks.removeIf(mark -> (mark.pos().getX() >> 4) == chunkX && (mark.pos().getZ() >> 4) == chunkZ);
         ChunkSection[] sections = chunk.getSectionArray();
         int bottomY = chunk.getBottomY();
         int startX = chunk.getPos().getStartX(), startZ = chunk.getPos().getStartZ();

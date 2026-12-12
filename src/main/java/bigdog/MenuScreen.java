@@ -113,9 +113,9 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(TOTAL_W / 2f, 2f);
         ctx.getMatrices().scale(2f, 2f);
-        ctx.drawCenteredTextWithShadow(textRenderer, "BigDog Client", 0, 0, 0xFFE9D5FF);
+        BigDogFont.drawBrandCentered(ctx, textRenderer, "BigDog Client", 0, 0, 0xFFE9D5FF);
         ctx.getMatrices().popMatrix();
-        ctx.drawCenteredTextWithShadow(textRenderer, "Look different. Hit different.", TOTAL_W / 2, 20, 0xFF9D7BC8);
+        BigDogFont.drawCentered(ctx, textRenderer, "Look different. Hit different.", TOTAL_W / 2, 20, 0xFF9D7BC8);
 
         for (int column : PANELS.order) {
             int x = PANELS.x[column];
@@ -129,8 +129,8 @@ public class MenuScreen extends Screen {
             round(ctx, x, top, x + W, bottom, 0xF0120C1E);
             round(ctx, x, top, x + W, top + HEAD - 3, 0xFF2A1248);
             ctx.fill(x + 8, top + HEAD - 3, x + W - 8, top + HEAD - 2, alpha(0xB86BFF, pulse));
-            ctx.drawCenteredTextWithShadow(textRenderer, TITLES[column], x + W / 2, top + 6, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, PANELS.folded[column] ? "+" : "-", x + W - 12, top + 6, 0xFFC99BFF);
+            BigDogFont.drawCentered(ctx, textRenderer, TITLES[column], x + W / 2, top + 6, 0xFFFFFFFF);
+            BigDogFont.draw(ctx, textRenderer, PANELS.folded[column] ? "+" : "-", x + W - 12, top + 6, 0xFFC99BFF);
 
             for (int i = 0; i < rows; i++) {
                 Modules.Module m = find(COLUMNS[column][i]);
@@ -147,13 +147,13 @@ public class MenuScreen extends Screen {
                 ctx.fill(x + 4, y + 4, x + 6, y + ROW - 4, alpha(0xD9A8FF, on));
 
                 int textX = x + 10 + (int) (hover * 2f);
-                ctx.drawTextWithShadow(textRenderer, m.name(), textX, y + 5,
+                BigDogFont.draw(ctx, textRenderer, m.name(), textX, y + 5,
                         0xFF000000 | blend(0xA99FBC, 0xFFFFFF, Math.max(on, hover)));
 
                 String label = m.label().get();
                 if (label.length() > m.name().length() + 2) { // a choice: show its value on the right
                     String value = label.substring(m.name().length() + 2);
-                    ctx.drawTextWithShadow(textRenderer, value, x + W - 8 - textRenderer.getWidth(value), y + 5,
+                    BigDogFont.draw(ctx, textRenderer, value, x + W - 8 - BigDogFont.width(textRenderer, value), y + 5,
                             0xFF000000 | blend(0x6F6486, 0xE7C6FF, on));
                 } else { // a switch
                     int sx = x + W - 24, sy = y + 5;
@@ -167,15 +167,15 @@ public class MenuScreen extends Screen {
             int ew = 190, eh = 76, ex = (TOTAL_W - ew) / 2, ey = (TOTAL_H - eh) / 2;
             round(ctx, ex - 3, ey - 3, ex + ew + 3, ey + eh + 3, 0xFF9D4EDD);
             round(ctx, ex, ey, ex + ew, ey + eh, 0xFF171020);
-            ctx.drawCenteredTextWithShadow(textRenderer, "EDIT MODULE", ex + ew / 2, ey + 8, 0xFFE9D5FF);
-            ctx.drawCenteredTextWithShadow(textRenderer, editing.name(), ex + ew / 2, ey + 25, 0xFFFFFFFF);
+            BigDogFont.drawCentered(ctx, textRenderer, "EDIT MODULE", ex + ew / 2, ey + 8, 0xFFE9D5FF);
+            BigDogFont.drawCentered(ctx, textRenderer, editing.name(), ex + ew / 2, ey + 25, 0xFFFFFFFF);
             String editValue = editing.label().get();
             if (editValue.equals(editing.name())) editValue = editing.on().getAsBoolean() ? "Enabled" : "Disabled";
-            ctx.drawCenteredTextWithShadow(textRenderer, editValue, ex + ew / 2, ey + 39, 0xFFC7B5DA);
-            ctx.drawCenteredTextWithShadow(textRenderer, "Left-click here to change  •  Right-click to close",
+            BigDogFont.drawCentered(ctx, textRenderer, editValue, ex + ew / 2, ey + 39, 0xFFC7B5DA);
+            BigDogFont.drawCentered(ctx, textRenderer, "Left-click here to change  •  Right-click to close",
                     ex + ew / 2, ey + 57, 0xFF9D7BC8);
         }
-        ctx.drawCenteredTextWithShadow(textRenderer, "Drag a title to move it. Right-click a module to edit it; right-click a title to fold it.",
+        BigDogFont.drawCentered(ctx, textRenderer, "Drag a title to move it. Right-click a module to edit it; right-click a title to fold it.",
                 TOTAL_W / 2, TOTAL_H + 4, 0xFF7C6B99);
         ctx.getMatrices().popMatrix();
     }

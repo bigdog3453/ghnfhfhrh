@@ -65,6 +65,10 @@ public class BigDog implements ClientModInitializer {
                 "key.bigdogvisuals.freecam", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_K, KeyBinding.Category.MISC));
 
+        KeyBinding freeLookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bigdogvisuals.freelook", InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_L, KeyBinding.Category.MISC));
+
         HudElementRegistry.addLast(Identifier.of("bigdogvisuals", "overlay"), (ctx, counter) -> {
             int w = ctx.getScaledWindowWidth();
             int h = ctx.getScaledWindowHeight();
@@ -81,23 +85,23 @@ public class BigDog implements ClientModInitializer {
             EspFeatures.renderHud(ctx);
             // Top bar and a list of enabled modules
             String info = "BigDog Client  |  " + mc.getCurrentFps() + " fps";
-            int iw = mc.textRenderer.getWidth(info);
+            int iw = BigDogFont.width(mc.textRenderer, info);
             ctx.fill(w / 2 - iw / 2 - 6, 4, w / 2 + iw / 2 + 6, 18, 0xCC11131A);
-            ctx.drawCenteredTextWithShadow(mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
+            BigDogFont.drawCentered(ctx, mc.textRenderer, info, w / 2, 7, 0xFFFFFFFF);
             if (Freecam.isOn() || Freecam.isFreeLookOn()) {
                 String cameraStatus = Freecam.isOn()
                         ? "FREECAM ON  |  WASD move  |  Space/Shift up/down  |  Sprint faster  |  K exit"
-                        : "FREE LOOK ON  |  Mouse to look  |  K exit";
+                        : "FREE LOOK ON  |  Mouse to look  |  L exit";
                 ctx.fill(4, ChunkFinder.on ? 40 : 22,
-                        12 + mc.textRenderer.getWidth(cameraStatus), ChunkFinder.on ? 54 : 36, 0xCC11131A);
-                ctx.drawTextWithShadow(mc.textRenderer, cameraStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
+                        12 + BigDogFont.width(mc.textRenderer, cameraStatus), ChunkFinder.on ? 54 : 36, 0xCC11131A);
+                BigDogFont.draw(ctx, mc.textRenderer, cameraStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
             }
             int y = 4;
             for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean() && !m.name().equals("YART Amethyst Finder"))
-                    .sorted((a, b) -> mc.textRenderer.getWidth(b.name()) - mc.textRenderer.getWidth(a.name())).toList()) {
-                int tw = mc.textRenderer.getWidth(m.name());
+                    .sorted((a, b) -> BigDogFont.width(mc.textRenderer, b.name()) - BigDogFont.width(mc.textRenderer, a.name())).toList()) {
+                int tw = BigDogFont.width(mc.textRenderer, m.name());
                 ctx.fill(w - tw - 8, y, w, y + 11, 0x99000000);
-                ctx.drawTextWithShadow(mc.textRenderer, m.name(), w - tw - 4, y + 2, 0xFFFFFFFF);
+                BigDogFont.draw(ctx, mc.textRenderer, m.name(), w - tw - 4, y + 2, 0xFFFFFFFF);
                 y += 11;
             }
         });
@@ -121,6 +125,9 @@ public class BigDog implements ClientModInitializer {
             Effects.zoomHeld = zoomKey.isPressed() && client.currentScreen == null;
             while (freecamKey.wasPressed()) {
                 if (client.currentScreen == null) Freecam.toggle(client);
+            }
+            while (freeLookKey.wasPressed()) {
+                if (client.currentScreen == null) Freecam.toggleFreeLook(client);
             }
             Freecam.tick(client);
             Effects.tick(client);

@@ -52,13 +52,13 @@ public final class Intro {
         for (int[] o : offsets) {
             ctx.getMatrices().pushMatrix();
             ctx.getMatrices().translate(o[0] * 0.5f, o[1] * 0.5f);
-            ctx.drawText(mc.textRenderer, "BigDog Client",
-                    -mc.textRenderer.getWidth("BigDog Client") / 2, 0, argb(0x9D4EDD, 0.8f * pulse * fade), false);
+            ctx.drawText(mc.textRenderer, BigDogFont.brand("BigDog Client"),
+                    -BigDogFont.brandWidth(mc.textRenderer, "BigDog Client") / 2, 0, argb(0x9D4EDD, 0.8f * pulse * fade), false);
             ctx.getMatrices().popMatrix();
         }
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, "BigDog Client", 0, 0, argb(0xFFFFFF, fade));
+        BigDogFont.drawBrandCentered(ctx, mc.textRenderer, "BigDog Client", 0, 0, argb(0xFFFFFF, fade));
         ctx.getMatrices().popMatrix();
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, "Look different. Hit different.", 0, 40, argb(0xD3B4FF, fade));
+        BigDogFont.drawCentered(ctx, mc.textRenderer, "Look different. Hit different.", 0, 40, argb(0xD3B4FF, fade));
         ctx.getMatrices().popMatrix();
     }
 
@@ -93,17 +93,27 @@ public final class Intro {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(w / 2f, h / 2f);
         ctx.getMatrices().scale(grow, grow);
+        float ringPulse = 0.94f + 0.06f * (float) Math.sin(now / 260.0);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(ringPulse, ringPulse);
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DISC, -size / 2, -size / 2, 0f, 0f, size, size, size, size, tint);
+        ctx.getMatrices().popMatrix();
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().rotate((now % 1000000L) / 220f);
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ARC, -size / 2, -size / 2, 0f, 0f, size, size, size, size, tint);
         ctx.getMatrices().popMatrix();
         ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().rotate(-(now % 1000000L) / 390f + 1.4f);
+        ctx.getMatrices().scale(0.78f, 0.78f);
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ARC, -size / 2, -size / 2, 0f, 0f, size, size, size, size, argb(0xC99BFF, alpha * 0.7f));
+        ctx.getMatrices().popMatrix();
+        ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(0f, -11f);
         ctx.getMatrices().scale(2.4f, 2.4f);
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, "BigDog", 0, -2, argb(0xFFFFFF, alpha));
+        BigDogFont.drawBrandCentered(ctx, mc.textRenderer, "BigDog", 0, -2, argb(0xFFFFFF, alpha));
         ctx.getMatrices().popMatrix();
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, "C L I E N T", 0, 9, argb(0xC99BFF, alpha));
+        BigDogFont.drawCentered(ctx, mc.textRenderer, "C L I E N T", 0, 9, argb(0xC99BFF, alpha));
+        BigDogFont.drawCentered(ctx, mc.textRenderer, "INITIALIZING", 0, size / 2 + 13, argb(0xD8C6F2, alpha * 0.9f));
         ctx.getMatrices().popMatrix();
     }
 }
