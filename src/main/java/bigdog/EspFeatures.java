@@ -24,11 +24,11 @@ public final class EspFeatures {
     public static boolean blockEsp;
     public static boolean storageEsp;
     // YART-style ESP presentation controls.
-    public static boolean blockTracers = false;
-    public static boolean storageTracers = false;
+    public static boolean blockTracers = true;
+    public static boolean storageTracers = true;
     public static boolean blockBoxes = true;
     public static boolean storageBoxes = true;
-    public static float tracerThickness = 0.008f;
+    public static float tracerThickness = 0.035f;
     public static double maxDistance = 128.0;
 
     public static final String[] COLOR_NAMES = {"Ore/Type", "Cyan", "Purple", "Green", "Gold", "Red", "White"};
@@ -163,12 +163,9 @@ public final class EspFeatures {
                 Glow.outline(matrices, out, (float)(p.getX() - camera.x),
                         (float)(p.getY() - camera.y), (float)(p.getZ() - camera.z), colour, pulse);
             }
-            // Tracers converge at the crosshair and obscure nearby blocks when
-            // thousands are drawn. Keep them opt-in, skip close targets, and use
-            // a very thin low-alpha beam when enabled.
-            if (tracers && dx * dx + dy * dy + dz * dz >= 36.0) {
+            if (tracers) {
                 Glow.beam(matrices, out, tracerStart.x - camera.x, tracerStart.y - camera.y, tracerStart.z - camera.z,
-                        cx - camera.x, cy - camera.y, cz - camera.z, Math.min(tracerThickness, 0.008f), colour, 0.24f);
+                        cx - camera.x, cy - camera.y, cz - camera.z, tracerThickness, colour);
             }
         }
     }

@@ -175,12 +175,6 @@ public final class Glow {
     public static void beam(MatrixStack matrices, VertexConsumer out,
                             double x0, double y0, double z0, double x1, double y1, double z1,
                             float width, int colour) {
-        beam(matrices, out, x0, y0, z0, x1, y1, z1, width, colour, 0.92f);
-    }
-
-    public static void beam(MatrixStack matrices, VertexConsumer out,
-                            double x0, double y0, double z0, double x1, double y1, double z1,
-                            float width, int colour, float alpha) {
         double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
         double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (length < 1.0e-4) return;
@@ -193,7 +187,7 @@ public final class Glow {
         ux = ux / ul * width; uy = uy / ul * width; uz = uz / ul * width;
         double vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
         MatrixStack.Entry e = matrices.peek();
-        int c = argb(colour, Math.max(0.0f, Math.min(1.0f, alpha)));
+        int c = argb(colour, 0.92f);
         float[][] p = new float[8][3];
         for (int end = 0; end < 2; end++) {
             double cx = end == 0 ? x0 : x1, cy = end == 0 ? y0 : y1, cz = end == 0 ? z0 : z1;
@@ -236,6 +230,10 @@ public final class Glow {
     }
 
     public static net.minecraft.client.render.RenderLayer layer() {
-        return RenderLayers.lightning();
+        // Custom position/colour quads must use the debug box layer here.
+        // The lightning layer has a specialized vertex-consumer lifecycle in
+        // 1.21.11; requesting it from WorldRenderEvents can return a builder
+        // that is no longer active when Glow.quad() submits vertices.
+        return RenderLayers.debugFilledBox();
     }
 }
