@@ -3,6 +3,7 @@ package bigdog;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
+import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.util.Identifier;
 
 /** Shared Poppins typography for BigDog's own interface and HUD. */
@@ -13,11 +14,11 @@ public final class BigDogFont {
     private BigDogFont() {}
 
     public static Text text(String value) {
-        return Text.literal(value).styled(style -> style.withFont(BODY));
+        return Text.literal(value).styled(style -> style.withFont(new StyleSpriteSource.Font(BODY)));
     }
 
     public static Text brand(String value) {
-        return Text.literal(value).styled(style -> style.withFont(BRAND));
+        return Text.literal(value).styled(style -> style.withFont(new StyleSpriteSource.Font(BRAND)));
     }
 
     public static int width(TextRenderer renderer, String value) {
