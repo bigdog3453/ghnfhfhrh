@@ -19,7 +19,7 @@ public class MenuScreen extends Screen {
                     "Hand Aura", "Custom Glint", "Glint Speed", "Glint Size", "Fullbright", "Custom FOV"},
             {"Halo", "Devil Horns", "Wings", "Cape", "Cosmetic Glow", "Floating Orbs", "Trails",
                     "Jump Circles", "Custom Crosshair", "Damage Tint", "Sky Colours", "Sky"},
-            {"Block ESP", "Storage ESP", "Block Tracers", "Storage Tracers", "Block ESP Color",
+            {"Block ESP", "Storage ESP", "Block Boxes", "Storage Boxes", "Block Tracers", "Storage Tracers", "Block ESP Color",
                     "Storage ESP Color", "Tracer Width", "ESP Distance", "Cluster Highlight",
                     "Freecam (K)", "Free Look", "Zoom (hold C)", "Motion Blur", "Color Grading"},
             {"Auto Crystal", "Auto Anchor", "Safe Anchor", "Auto Totem"},

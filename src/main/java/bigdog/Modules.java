@@ -73,6 +73,8 @@ public class Modules {
         // ESP & Tracers
         toggle("Block ESP", () -> EspFeatures.blockEsp, () -> EspFeatures.blockEsp = !EspFeatures.blockEsp),
         toggle("Storage ESP", () -> EspFeatures.storageEsp, () -> EspFeatures.storageEsp = !EspFeatures.storageEsp),
+        toggle("Block Boxes", () -> EspFeatures.blockBoxes, () -> EspFeatures.blockBoxes = !EspFeatures.blockBoxes),
+        toggle("Storage Boxes", () -> EspFeatures.storageBoxes, () -> EspFeatures.storageBoxes = !EspFeatures.storageBoxes),
         toggle("Block Tracers", () -> EspFeatures.blockTracers, () -> EspFeatures.blockTracers = !EspFeatures.blockTracers),
         toggle("Storage Tracers", () -> EspFeatures.storageTracers, () -> EspFeatures.storageTracers = !EspFeatures.storageTracers),
         choice("Block ESP Color", () -> EspFeatures.COLOR_NAMES[EspFeatures.blockColorIndex], () -> EspFeatures.blockColorIndex > 0,

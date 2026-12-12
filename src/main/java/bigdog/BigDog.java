@@ -78,6 +78,7 @@ public class BigDog implements ClientModInitializer {
                 ctx.fill(x, y + 3, x + 1, y + 7, c);
             }
             if (mc.currentScreen != null || mc.options.hudHidden) return;
+            EspFeatures.renderHud(ctx);
             // Top bar and a list of enabled modules
             String info = "BigDog Client  |  " + mc.getCurrentFps() + " fps";
             int iw = mc.textRenderer.getWidth(info);

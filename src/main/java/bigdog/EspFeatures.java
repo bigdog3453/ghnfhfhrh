@@ -9,9 +9,9 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.util.Window;
+import org.joml.Vector4f;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
@@ -137,37 +137,83 @@ public final class EspFeatures {
         }
     }
 
-    public static void render(MatrixStack matrices, VertexConsumerProvider consumers, Vec3d camera) {
+    private static final int[][] EDGES = {{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}};
+    private static final Vector4f[] CLIP = new Vector4f[8];
+    static { for (int i = 0; i < CLIP.length; i++) CLIP[i] = new Vector4f(); }
+
+    /** Screen-space ESP pass: intentionally independent of world depth, so walls cannot hide it. */
+    public static void renderHud(DrawContext ctx) {
         if ((!blockEsp || blockMarks.isEmpty()) && (!storageEsp || storageMarks.isEmpty())) return;
-        VertexConsumer out = consumers.getBuffer(Glow.layer());
-        float pulse = 0.82f + 0.18f * (float)Math.sin(System.currentTimeMillis() / 300.0);
+        if (!WorldProjection.ready()) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        Vec3d start = mc.player == null ? camera : mc.player.getEyePos().add(mc.player.getRotationVector().multiply(0.12));
-        if (blockEsp) drawMarks(matrices, out, blockMarks, camera, start, pulse, blockBoxes, blockTracers, COLOR_VALUES[blockColorIndex]);
-        if (storageEsp) drawMarks(matrices, out, storageMarks, camera, start, pulse, storageBoxes, storageTracers, COLOR_VALUES[storageColorIndex]);
+        if (mc.player == null || mc.world == null) return;
+        Window window = mc.getWindow();
+        int screenW = window.getWidth(), screenH = window.getHeight();
+        double guiScale = window.getScaleFactor();
+        Vec3d cam = WorldProjection.cameraPos();
+        Vec3d forward = WorldProjection.forward();
+        Vec3d tracerStart = cam.add(forward.multiply(0.85));
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale((float)(1.0 / guiScale), (float)(1.0 / guiScale));
+        try {
+            if (blockEsp) drawHudMarks(ctx, blockMarks, screenW, screenH, tracerStart, blockBoxes, blockTracers, COLOR_VALUES[blockColorIndex]);
+            if (storageEsp) drawHudMarks(ctx, storageMarks, screenW, screenH, tracerStart, storageBoxes, storageTracers, COLOR_VALUES[storageColorIndex]);
+        } finally {
+            ctx.getMatrices().popMatrix();
+        }
     }
 
-    private static void drawMarks(MatrixStack matrices, VertexConsumer out, List<Mark> marks, Vec3d camera,
-                                  Vec3d tracerStart, float pulse, boolean boxes, boolean tracers, int tint) {
+    private static void drawHudMarks(DrawContext ctx, List<Mark> marks, int screenW, int screenH,
+                                     Vec3d tracerStart, boolean boxes, boolean tracers, int tint) {
         double maxSq = maxDistance * maxDistance;
         for (Mark mark : marks) {
             BlockPos p = mark.pos();
             double cx = p.getX() + 0.5, cy = p.getY() + 0.5, cz = p.getZ() + 0.5;
-            double dx = cx - tracerStart.x, dy = cy - tracerStart.y, dz = cz - tracerStart.z;
-            if (dx * dx + dy * dy + dz * dz > maxSq) continue;
-            int colour = tint == 0 ? mark.colour() : tint;
+            Vec3d cam = WorldProjection.cameraPos();
+            double dx = cx-cam.x, dy = cy-cam.y, dz = cz-cam.z;
+            if (dx*dx + dy*dy + dz*dz > maxSq) continue;
+            int rgb = tint == 0 ? mark.colour() : tint;
+            int colour = 0xF0000000 | (rgb & 0xFFFFFF);
             if (boxes) {
-                // Draw only a thin wireframe. The old solid cuboid bars were
-                // additive-blended on the lightning layer and could overlap into
-                // huge, nearly-white polygons when the camera was close to a block.
-                Glow.outline(matrices, out, (float)(p.getX() - camera.x),
-                        (float)(p.getY() - camera.y), (float)(p.getZ() - camera.z), colour, pulse);
+                boolean valid = true;
+                for (int i = 0; i < 8; i++) {
+                    double x = (i & 1) == 0 ? p.getX() : p.getX()+1.0;
+                    double y = (i & 2) == 0 ? p.getY() : p.getY()+1.0;
+                    double z = (i & 4) == 0 ? p.getZ() : p.getZ()+1.0;
+                    WorldProjection.toClip(x, y, z, CLIP[i]);
+                    if (CLIP[i].w < 0.05f) valid = false;
+                }
+                if (valid) for (int[] edge : EDGES) {
+                    drawProjectedLine(ctx, CLIP[edge[0]], CLIP[edge[1]], screenW, screenH, 1.35f, colour);
+                }
             }
             if (tracers) {
-                Glow.beam(matrices, out, tracerStart.x - camera.x, tracerStart.y - camera.y, tracerStart.z - camera.z,
-                        cx - camera.x, cy - camera.y, cz - camera.z, tracerThickness, colour);
+                Vector4f a = WorldProjection.toClip(tracerStart.x, tracerStart.y, tracerStart.z, new Vector4f());
+                Vector4f b = WorldProjection.toClip(cx, cy, cz, new Vector4f());
+                drawProjectedLine(ctx, a, b, screenW, screenH, Math.max(1f, tracerThickness * 35f), colour);
             }
         }
+    }
+
+    private static void drawProjectedLine(DrawContext ctx, Vector4f aIn, Vector4f bIn,
+                                          int screenW, int screenH, float width, int colour) {
+        Vector4f a = new Vector4f(aIn), b = new Vector4f(bIn);
+        if (a.w < 0.05f && b.w < 0.05f) return;
+        if (a.w < 0.05f) a.lerp(b, (0.05f-a.w)/(b.w-a.w));
+        else if (b.w < 0.05f) b.lerp(a, (0.05f-b.w)/(a.w-b.w));
+        float x0 = (a.x/a.w*0.5f+0.5f)*screenW;
+        float y0 = (0.5f-a.y/a.w*0.5f)*screenH;
+        float x1 = (b.x/b.w*0.5f+0.5f)*screenW;
+        float y1 = (0.5f-b.y/b.w*0.5f)*screenH;
+        float dx = x1-x0, dy = y1-y0;
+        float len = (float)Math.sqrt(dx*dx+dy*dy);
+        if (len < 0.5f || x0 < -screenW || x0 > screenW*2f || y0 < -screenH || y0 > screenH*2f) return;
+        var matrices = ctx.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x0, y0);
+        matrices.rotate((float)Math.atan2(dy, dx));
+        ctx.fill(0, (int)(-width/2f), (int)Math.ceil(len), (int)Math.ceil(width/2f), colour);
+        matrices.popMatrix();
     }
 
     private static void clear() {

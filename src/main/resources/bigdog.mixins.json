@@ -16,7 +16,8 @@
     "TitleMixin",
     "CameraMouseMixin",
     "FreecamPlayerMixin",
-    "CameraFreecamMixin"
+    "CameraFreecamMixin",
+    "WorldProjectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1
