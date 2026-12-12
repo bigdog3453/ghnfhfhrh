@@ -126,6 +126,7 @@ public class BigDog implements ClientModInitializer {
             PostFx.tick(client);
             ClusterHighlight.tick(client);
             ChunkFinder.tick(client);
+            AmethystFinder.tick(client);
             EspFeatures.tick(client);
             CombatModules.tick(client);
             CheatModules.tick(client);
