@@ -8,6 +8,8 @@ import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.AbstractFurnaceBlock;
+import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.state.property.Properties;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumer;
@@ -15,7 +17,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Direction.Axis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
@@ -25,17 +27,20 @@ public final class SuspectChunkFinder {
     public static boolean on = false;
     public static int belowY = 16;
     public static int threshold = 8;
+    /** Extra scan radius; YART also scans at least render distance + 2. */
     public static int radius = 10;
     public static boolean tracers = true;
 
-    private static final int CHUNKS_PER_TICK = 4;
-    private static final int MAX_MARKS = 160;
+    // Match YART throughput so a full initial scan completes promptly without stalling frames.
+    private static final int CHUNKS_PER_TICK = 6;
+    private static final int MAX_MARKS = 512;
     private static final ArrayDeque<ChunkPos> queue = new ArrayDeque<>();
     private static final Set<Long> queued = new HashSet<>();
     private static final Map<Long, Mark> found = new HashMap<>();
     private static ClientWorld lastWorld;
     private static int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE;
     private static long lastScan;
+    private static int lastBelowY = Integer.MIN_VALUE, lastThreshold = Integer.MIN_VALUE;
 
     private record Mark(int score, int rotated, int placed) {}
     private SuspectChunkFinder() {}
@@ -46,37 +51,79 @@ public final class SuspectChunkFinder {
         if (world != lastWorld) { clear(); lastWorld = world; }
         ChunkPos centre = mc.player.getChunkPos();
         long now = System.currentTimeMillis();
+        if (belowY != lastBelowY || threshold != lastThreshold) {
+            found.clear();
+            queue.clear();
+            queued.clear();
+            lastX = Integer.MIN_VALUE;
+            lastBelowY = belowY;
+            lastThreshold = threshold;
+        }
+        int viewRadius = Math.max(radius, mc.options.getViewDistance().getValue() + 2);
         if (Math.abs(centre.x - lastX) > 2 || Math.abs(centre.z - lastZ) > 2
-                || (queue.isEmpty() && now - lastScan > 5000L)) enqueueArea(world, centre, now);
+                || (queue.isEmpty() && now - lastScan > 5000L)) enqueueArea(world, centre, now, viewRadius);
         for (int i = 0; i < CHUNKS_PER_TICK && !queue.isEmpty(); i++) {
             ChunkPos pos = queue.removeFirst(); queued.remove(pos.toLong());
             if (world.isChunkLoaded(pos.x, pos.z)) scan(world.getChunk(pos.x, pos.z));
         }
     }
 
-    private static void enqueueArea(ClientWorld world, ChunkPos centre, long now) {
+    private static void enqueueArea(ClientWorld world, ChunkPos centre, long now, int scanRadius) {
         queue.clear(); queued.clear();
-        found.keySet().removeIf(k -> { ChunkPos p = new ChunkPos(k); return Math.abs(p.x-centre.x)>radius+2 || Math.abs(p.z-centre.z)>radius+2 || !world.isChunkLoaded(p.x,p.z); });
+        found.keySet().removeIf(k -> { ChunkPos p = new ChunkPos(k); return Math.abs(p.x-centre.x)>scanRadius+2 || Math.abs(p.z-centre.z)>scanRadius+2 || !world.isChunkLoaded(p.x,p.z); });
         lastX = centre.x; lastZ = centre.z; lastScan = now;
-        for (int dx=-radius; dx<=radius; dx++) for (int dz=-radius; dz<=radius; dz++) {
-            if (dx*dx + dz*dz > radius*radius) continue;
+        // YART scans a square radius, not a circular radius.
+        for (int dx=-scanRadius; dx<=scanRadius; dx++) for (int dz=-scanRadius; dz<=scanRadius; dz++) {
             int x=centre.x+dx, z=centre.z+dz;
             if (world.isChunkLoaded(x,z)) { ChunkPos p=new ChunkPos(x,z); if (queued.add(p.toLong())) queue.addLast(p); }
         }
     }
 
+    /**
+     * YART's scoring gives block-entity blocks the strongest weight, furnace-family
+     * blocks a smaller weight, and then adds its hand-picked utility/build blocks.
+     */
     private static int weight(BlockState s) {
-        Block b=s.getBlock();
-        if (b == Blocks.SPAWNER || b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL || b == Blocks.ENDER_CHEST) return 6;
-        if (b == Blocks.CRAFTING_TABLE || b == Blocks.FURNACE || b == Blocks.BLAST_FURNACE || b == Blocks.SMOKER || b == Blocks.ANVIL || b == Blocks.CHIPPED_ANVIL || b == Blocks.DAMAGED_ANVIL) return 2;
-        if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN || b == Blocks.RESPAWN_ANCHOR || b == Blocks.BEACON) return 1;
+        Block b = s.getBlock();
+        if (b instanceof ShulkerBoxBlock) return 6;
+        if (b instanceof AbstractFurnaceBlock) return 2;
+
+        if (b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.ENDER_CHEST
+                || b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN || b == Blocks.RESPAWN_ANCHOR
+                || b == Blocks.BEACON) return 5;
+        if (b == Blocks.DIAMOND_BLOCK || b == Blocks.EMERALD_BLOCK) return 4;
+        if (b == Blocks.CRAFTING_TABLE || b == Blocks.ANVIL || b == Blocks.CHIPPED_ANVIL
+                || b == Blocks.DAMAGED_ANVIL || b == Blocks.ENCHANTING_TABLE) return 3;
+        if (b == Blocks.PISTON || b == Blocks.STICKY_PISTON || b == Blocks.DISPENSER
+                || b == Blocks.DROPPER || b == Blocks.HOPPER || b == Blocks.REDSTONE_BLOCK
+                || b == Blocks.REPEATER || b == Blocks.COMPARATOR || b == Blocks.LEVER
+                || b == Blocks.IRON_DOOR || b == Blocks.IRON_TRAPDOOR || b == Blocks.IRON_BARS
+                || b == Blocks.CHAIN || b == Blocks.LANTERN || b == Blocks.SOUL_LANTERN
+                || b == Blocks.LOOM || b == Blocks.BARREL || b == Blocks.SMOKER
+                || b == Blocks.BLAST_FURNACE || b == Blocks.CARTOGRAPHY_TABLE
+                || b == Blocks.FLETCHING_TABLE || b == Blocks.GRINDSTONE
+                || b == Blocks.LECTERN || b == Blocks.SMITHING_TABLE || b == Blocks.STONECUTTER) return 2;
+        if (b == Blocks.TORCH || b == Blocks.WALL_TORCH || b == Blocks.REDSTONE_TORCH
+                || b == Blocks.REDSTONE_WALL_TORCH || b == Blocks.SOUL_TORCH
+                || b == Blocks.SOUL_WALL_TORCH || b == Blocks.CAMPFIRE || b == Blocks.SOUL_CAMPFIRE
+                || b == Blocks.LADDER || b == Blocks.SCAFFOLDING || b == Blocks.TRIPWIRE_HOOK
+                || b == Blocks.TRIPWIRE || b == Blocks.OAK_SIGN || b == Blocks.SPRUCE_SIGN
+                || b == Blocks.BIRCH_SIGN || b == Blocks.JUNGLE_SIGN || b == Blocks.ACACIA_SIGN
+                || b == Blocks.DARK_OAK_SIGN || b == Blocks.MANGROVE_SIGN || b == Blocks.CHERRY_SIGN
+                || b == Blocks.BAMBOO_SIGN || b == Blocks.CRIMSON_SIGN || b == Blocks.WARPED_SIGN) return 1;
         return 0;
     }
 
+    // YART's distinctive signal is DEEPSLATE placed on a horizontal axis,
+    // not merely a rotated polished/deepslate-brick stair.
     private static boolean rotatedDeepslate(BlockState s) {
-        if (s.getBlock() != Blocks.POLISHED_DEEPSLATE_STAIRS && s.getBlock() != Blocks.DEEPSLATE_BRICK_STAIRS
-                && s.getBlock() != Blocks.DEEPSLATE_TILE_STAIRS) return false;
-        return s.contains(Properties.HORIZONTAL_FACING) && s.get(Properties.HORIZONTAL_FACING) != Direction.NORTH;
+        return s.getBlock() == Blocks.DEEPSLATE
+                && s.contains(Properties.AXIS)
+                && s.get(Properties.AXIS) != Axis.Y;
+    }
+
+    private static boolean counts(BlockState s) {
+        return rotatedDeepslate(s) || weight(s) > 0;
     }
 
     private static void scan(WorldChunk chunk) {
