@@ -98,7 +98,7 @@ public final class SuspectChunkFinder {
                 || b == Blocks.DROPPER || b == Blocks.HOPPER || b == Blocks.REDSTONE_BLOCK
                 || b == Blocks.REPEATER || b == Blocks.COMPARATOR || b == Blocks.LEVER
                 || b == Blocks.IRON_DOOR || b == Blocks.IRON_TRAPDOOR || b == Blocks.IRON_BARS
-                || b == Blocks.CHAIN || b == Blocks.LANTERN || b == Blocks.SOUL_LANTERN
+                || b == Blocks.IRON_CHAIN || b == Blocks.LANTERN || b == Blocks.SOUL_LANTERN
                 || b == Blocks.LOOM || b == Blocks.BARREL || b == Blocks.SMOKER
                 || b == Blocks.BLAST_FURNACE || b == Blocks.CARTOGRAPHY_TABLE
                 || b == Blocks.FLETCHING_TABLE || b == Blocks.GRINDSTONE
