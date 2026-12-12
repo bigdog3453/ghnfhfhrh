@@ -25,7 +25,7 @@ import net.minecraft.world.chunk.WorldChunk;
 /** Local-only suspicious underground chunk scanner. It inspects loaded client chunks only. */
 public final class SuspectChunkFinder {
     public static boolean on = false;
-    public static int belowY = 16;
+    public static int belowY = 4; // exclusive upper bound: scans Y=3 down to the world's bottom/bedrock
     public static int threshold = 8;
     /** Extra scan radius; YART also scans at least render distance + 2. */
     public static int radius = 10;
@@ -158,21 +158,25 @@ public final class SuspectChunkFinder {
         return "YART Chunk Finder: "+(queue.isEmpty()?"scanned":"scanning")+" | marked: "+found.size()+" | queued: "+queue.size();
     }
 
-    public static void render(MatrixStack matrices, VertexConsumer out, Vec3d camera) {
+    public static void render(MatrixStack matrices, VertexConsumer markerOut, Vec3d camera) {
         if (!on) return;
         for (Map.Entry<Long,Mark> e:found.entrySet()) {
             ChunkPos p=new ChunkPos(e.getKey());
             double x=p.getStartX(), z=p.getStartZ();
-            // Restrained wireframe marker: never fills the entire view with a solid polygon.
-            Glow.box(matrices,out,(float)(x-camera.x),(float)(belowY-24-camera.y),(float)(z-camera.z),
-                    (float)(x+16-camera.x),(float)(belowY-23.85-camera.y),(float)(z+16-camera.z),0xFFB45C,0.9f);
+            // Use the same marker render layer as the other chunk markers.
+            // This pass is intended to remain visible when terrain is in front.
+            float markerY = (float) (3.15 - camera.y);
+            Glow.box(matrices, markerOut,
+                    (float) (x-camera.x), markerY, (float) (z-camera.z),
+                    (float) (x+16-camera.x), markerY+0.18f, (float) (z+16-camera.z),
+                    0xFFB45C, 0.95f);
             if (tracers) {
                 float cx=(float)(x+8-camera.x), cz=(float)(z+8-camera.z);
-                Glow.box(matrices,out,cx-0.045f,(float)(belowY-24-camera.y),cz-0.045f,
-                        cx+0.045f,(float)(mcTop(camera)-camera.y),cz+0.045f,0xFFB45C,0.8f);
+                float top=1.5f;
+                Glow.box(matrices, markerOut, cx-0.045f, markerY, cz-0.045f,
+                        cx+0.045f, top, cz+0.045f, 0xFFB45C, 0.85f);
             }
         }
     }
-    private static double mcTop(Vec3d camera) { return camera.y + 1.5; }
     private static void clear() { queue.clear(); queued.clear(); found.clear(); lastX=Integer.MIN_VALUE; lastZ=Integer.MIN_VALUE; lastScan=0; }
 }

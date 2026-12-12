@@ -187,7 +187,7 @@ public class Effects {
         // Debug-filled-box rendering keeps the chunk markers legible against
         // terrain. Player outlines remain on the ordinary depth-tested layer.
         ChunkFinder.render(matrices, out, consumers.getBuffer(RenderLayers.debugFilledBox()), camera);
-        SuspectChunkFinder.render(matrices, out, camera);
+        SuspectChunkFinder.render(matrices, consumers.getBuffer(RenderLayers.debugFilledBox()), camera);
         CheatModules.render(matrices, consumers, camera);
     }
 
