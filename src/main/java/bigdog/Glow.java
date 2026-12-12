@@ -95,8 +95,8 @@ public final class Glow {
     public static void outline(MatrixStack matrices, VertexConsumer out, float x, float y, float z,
                                int colour, float fade) {
         MatrixStack.Entry e = matrices.peek();
-        int line = argb(white(colour, 0.3f), 0.85f * fade);
-        int halo = argb(colour, 0.25f * fade);
+        int line = argb(white(colour, 0.18f), 0.62f * fade);
+        int halo = argb(colour, 0.10f * fade);
         for (int a = 0; a <= 1; a++) {
             for (int b = 0; b <= 1; b++) {
                 for (int i = 0; i <= 8; i++) {
@@ -104,8 +104,8 @@ public final class Glow {
                     // a row of small cubes along each of the twelve edges
                     float[][] points = {{t, a, b}, {a, t, b}, {a, b, t}};
                     for (float[] p : points) {
-                        cube(e, out, x + p[0], y + p[1], z + p[2], 0.018f, line);
-                        cube(e, out, x + p[0], y + p[1], z + p[2], 0.045f, halo);
+                        cube(e, out, x + p[0], y + p[1], z + p[2], 0.010f, line);
+                        cube(e, out, x + p[0], y + p[1], z + p[2], 0.022f, halo);
                     }
                 }
             }

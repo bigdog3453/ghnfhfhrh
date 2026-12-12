@@ -181,12 +181,12 @@ public final class ChunkFinder {
         if (!on) return "";
         int clusterCount = 0;
         for (ChunkMark mark : CLUSTERS.values()) clusterCount += mark.count();
-        if (totalInPass == 0) return "Chunk Finder: waiting for loaded chunks";
+        if (totalInPass == 0) return "YART Amethyst Finder: waiting for loaded chunks";
         if (!QUEUE.isEmpty()) {
-            return "Chunk Finder: scanning " + scannedThisPass + "/" + totalInPass
+            return "YART Amethyst Finder: scanning " + scannedThisPass + "/" + totalInPass
                     + " chunks | full clusters: " + clusterCount + " | players: " + PLAYERS.size();
         }
-        return "Chunk Finder: scanned " + scannedThisPass + " chunks | full clusters: "
+        return "YART Amethyst Finder: scanned " + scannedThisPass + " chunks | full clusters: "
                 + clusterCount + " | players: " + PLAYERS.size();
     }
 

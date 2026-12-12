@@ -21,9 +21,9 @@ public class MenuScreen extends Screen {
                     "Jump Circles", "Custom Crosshair", "Damage Tint", "Sky Colours", "Sky"},
             {"Block ESP", "Storage ESP", "Block Tracers", "Storage Tracers", "Block ESP Color",
                     "Storage ESP Color", "Tracer Width", "ESP Distance", "Cluster Highlight",
-                    "Chunk Finder", "Freecam (K)", "Free Look", "Zoom (hold C)", "Motion Blur", "Color Grading"},
+                    "Freecam (K)", "Free Look", "Zoom (hold C)", "Motion Blur", "Color Grading"},
             {"Auto Crystal", "Auto Anchor", "Safe Anchor", "Auto Totem"},
-            {"Fly", "Fly Speed", "Boat Fly", "TP Forward", "Click Teleport", "Ancient Debris", "Debris Tracers"}};
+            {"Fly", "Fly Speed", "Boat Fly", "TP Forward", "Click Teleport", "Ancient Debris", "Debris Tracers", "YART Amethyst Finder", "YART Chunk Finder", "Chunk Scan Radius", "Chunk Threshold"}};
 
     private static final int W = 144, ROW = 17, GAP = 7, HEAD = 22, TITLE = 30;
     private static final int TOTAL_W = W * 5 + GAP * 4, TOTAL_H = TITLE + HEAD + ROW * 15 + 6;

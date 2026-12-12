@@ -63,11 +63,12 @@ public class Modules {
                 () -> PostFx.size = (PostFx.size + 1) % PostFx.SIZE_NAMES.length),
         toggle("Cosmetic Glow", () -> BigDog.cosmeticGlow, () -> BigDog.cosmeticGlow = !BigDog.cosmeticGlow),
         toggle("Cluster Highlight", () -> ClusterHighlight.on, () -> ClusterHighlight.on = !ClusterHighlight.on),
-        toggle("YART Chunk Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on),
-        toggle("YART Amethyst Finder", () -> AmethystFinder.on, () -> AmethystFinder.on = !AmethystFinder.on),
-        choice("Amethyst Scan Radius", () -> AmethystFinder.radius + " chunks", () -> AmethystFinder.on, () -> AmethystFinder.radius = AmethystFinder.radius >= 32 ? 1 : AmethystFinder.radius + 1),
-        choice("Amethyst Minimum Blocks", () -> Integer.toString(AmethystFinder.minimumBlocks), () -> AmethystFinder.on, () -> AmethystFinder.minimumBlocks = AmethystFinder.minimumBlocks >= 16 ? 1 : AmethystFinder.minimumBlocks + 1),
-        toggle("Amethyst Pillars", () -> AmethystFinder.pillars, () -> AmethystFinder.pillars = !AmethystFinder.pillars),
+        toggle("YART Amethyst Finder", () -> ChunkFinder.on, () -> ChunkFinder.on = !ChunkFinder.on),
+        toggle("YART Chunk Finder", () -> SuspectChunkFinder.on, () -> SuspectChunkFinder.on = !SuspectChunkFinder.on),
+        choice("Chunk Scan Radius", () -> SuspectChunkFinder.radius + " chunks", () -> true,
+                () -> SuspectChunkFinder.radius = SuspectChunkFinder.radius >= 16 ? 4 : SuspectChunkFinder.radius + 2),
+        choice("Chunk Threshold", () -> Integer.toString(SuspectChunkFinder.threshold), () -> true,
+                () -> SuspectChunkFinder.threshold = SuspectChunkFinder.threshold >= 20 ? 4 : SuspectChunkFinder.threshold + 2),
 
         // ESP & Tracers
         toggle("Block ESP", () -> EspFeatures.blockEsp, () -> EspFeatures.blockEsp = !EspFeatures.blockEsp),

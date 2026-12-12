@@ -92,7 +92,7 @@ public class BigDog implements ClientModInitializer {
                 ctx.drawTextWithShadow(mc.textRenderer, cameraStatus, 8, ChunkFinder.on ? 43 : 25, 0xFF9FE8FF);
             }
             int y = 4;
-            for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean() && !m.name().equals("Chunk Finder"))
+            for (Modules.Module m : Modules.ALL.stream().filter(m -> m.on().getAsBoolean() && !m.name().equals("YART Amethyst Finder"))
                     .sorted((a, b) -> mc.textRenderer.getWidth(b.name()) - mc.textRenderer.getWidth(a.name())).toList()) {
                 int tw = mc.textRenderer.getWidth(m.name());
                 ctx.fill(w - tw - 8, y, w, y + 11, 0x99000000);
@@ -126,7 +126,7 @@ public class BigDog implements ClientModInitializer {
             PostFx.tick(client);
             ClusterHighlight.tick(client);
             ChunkFinder.tick(client);
-            AmethystFinder.tick(client);
+            SuspectChunkFinder.tick(client);
             EspFeatures.tick(client);
             CombatModules.tick(client);
             CheatModules.tick(client);

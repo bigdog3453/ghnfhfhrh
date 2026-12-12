@@ -157,8 +157,11 @@ public final class EspFeatures {
             if (dx * dx + dy * dy + dz * dz > maxSq) continue;
             int colour = tint == 0 ? mark.colour() : tint;
             if (boxes) {
-                Glow.box(matrices, out, (float)(p.getX() - camera.x), (float)(p.getY() - camera.y), (float)(p.getZ() - camera.z),
-                        (float)(p.getX() + 1 - camera.x), (float)(p.getY() + 1 - camera.y), (float)(p.getZ() + 1 - camera.z), colour, pulse);
+                // Draw only a thin wireframe. The old solid cuboid bars were
+                // additive-blended on the lightning layer and could overlap into
+                // huge, nearly-white polygons when the camera was close to a block.
+                Glow.outline(matrices, out, (float)(p.getX() - camera.x),
+                        (float)(p.getY() - camera.y), (float)(p.getZ() - camera.z), colour, pulse);
             }
             if (tracers) {
                 Glow.beam(matrices, out, tracerStart.x - camera.x, tracerStart.y - camera.y, tracerStart.z - camera.z,
