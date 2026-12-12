@@ -23,6 +23,7 @@ import net.minecraft.world.chunk.WorldChunk;
 public final class EspFeatures {
     public static boolean blockEsp;
     public static boolean storageEsp;
+    public static boolean spawnerEsp;
     // YART-style ESP presentation controls.
     public static boolean blockTracers = true;
     public static boolean storageTracers = true;
@@ -43,6 +44,7 @@ public final class EspFeatures {
     private static final Set<Long> queued = new HashSet<>();
     private static final List<Mark> blockMarks = new ArrayList<>();
     private static final List<Mark> storageMarks = new ArrayList<>();
+    private static final List<Mark> spawnerMarks = new ArrayList<>();
     private static ClientWorld lastWorld;
     private static int lastChunkX = Integer.MIN_VALUE, lastChunkZ = Integer.MIN_VALUE;
     private static long lastRefresh;
@@ -51,7 +53,7 @@ public final class EspFeatures {
     private EspFeatures() {}
 
     public static void tick(MinecraftClient mc) {
-        if (mc.world == null || mc.player == null || (!blockEsp && !storageEsp)) {
+        if (mc.world == null || mc.player == null || (!blockEsp && !storageEsp && !spawnerEsp)) {
             clear(); lastWorld = mc.world; return;
         }
         ClientWorld world = mc.world;
@@ -81,6 +83,11 @@ public final class EspFeatures {
             return dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS;
         });
         storageMarks.removeIf(mark -> {
+            int dx = (mark.pos().getX() >> 4) - centre.x;
+            int dz = (mark.pos().getZ() >> 4) - centre.z;
+            return dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS;
+        });
+        spawnerMarks.removeIf(mark -> {
             int dx = (mark.pos().getX() >> 4) - centre.x;
             int dz = (mark.pos().getZ() >> 4) - centre.z;
             return dx * dx + dz * dz > SCAN_RADIUS * SCAN_RADIUS;
@@ -136,6 +143,7 @@ public final class EspFeatures {
         int chunkZ = chunk.getPos().z;
         blockMarks.removeIf(mark -> (mark.pos().getX() >> 4) == chunkX && (mark.pos().getZ() >> 4) == chunkZ);
         storageMarks.removeIf(mark -> (mark.pos().getX() >> 4) == chunkX && (mark.pos().getZ() >> 4) == chunkZ);
+        spawnerMarks.removeIf(mark -> (mark.pos().getX() >> 4) == chunkX && (mark.pos().getZ() >> 4) == chunkZ);
         ChunkSection[] sections = chunk.getSectionArray();
         int bottomY = chunk.getBottomY();
         int startX = chunk.getPos().getStartX(), startZ = chunk.getPos().getStartZ();
@@ -150,6 +158,8 @@ public final class EspFeatures {
                     blockMarks.add(new Mark(pos, oreColour(state)));
                 if (storageEsp && storageMarks.size() < MAX_MARKS_PER_TYPE && isStorage(state))
                     storageMarks.add(new Mark(pos, storageColour(state)));
+                if (spawnerEsp && spawnerMarks.size() < MAX_MARKS_PER_TYPE && state.isOf(Blocks.SPAWNER))
+                    spawnerMarks.add(new Mark(pos, 0xFF3030));
             }
         }
     }
@@ -160,7 +170,8 @@ public final class EspFeatures {
 
     /** Screen-space ESP pass: intentionally independent of world depth, so walls cannot hide it. */
     public static void renderHud(DrawContext ctx) {
-        if ((!blockEsp || blockMarks.isEmpty()) && (!storageEsp || storageMarks.isEmpty())) return;
+        if ((!blockEsp || blockMarks.isEmpty()) && (!storageEsp || storageMarks.isEmpty())
+                && (!spawnerEsp || spawnerMarks.isEmpty())) return;
         if (!WorldProjection.ready()) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.world == null) return;
@@ -175,6 +186,7 @@ public final class EspFeatures {
         try {
             if (blockEsp) drawHudMarks(ctx, blockMarks, screenW, screenH, tracerStart, blockBoxes, blockTracers, COLOR_VALUES[blockColorIndex]);
             if (storageEsp) drawHudMarks(ctx, storageMarks, screenW, screenH, tracerStart, storageBoxes, storageTracers, COLOR_VALUES[storageColorIndex]);
+            if (spawnerEsp) drawHudMarks(ctx, spawnerMarks, screenW, screenH, tracerStart, true, true, 0xFF3030);
         } finally {
             ctx.getMatrices().popMatrix();
         }
@@ -233,8 +245,10 @@ public final class EspFeatures {
         matrices.popMatrix();
     }
 
+    public static boolean hasSpawner() { return spawnerEsp && !spawnerMarks.isEmpty(); }
+
     private static void clear() {
-        queue.clear(); queued.clear(); blockMarks.clear(); storageMarks.clear();
+        queue.clear(); queued.clear(); blockMarks.clear(); storageMarks.clear(); spawnerMarks.clear();
         lastChunkX = Integer.MIN_VALUE; lastChunkZ = Integer.MIN_VALUE; lastRefresh = 0;
     }
 }

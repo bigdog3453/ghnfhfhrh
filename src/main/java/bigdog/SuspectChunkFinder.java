@@ -12,6 +12,9 @@ import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.state.property.Properties;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.util.Window;
+import org.joml.Vector4f;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
@@ -178,5 +181,58 @@ public final class SuspectChunkFinder {
             }
         }
     }
+    /** Draws chunk boundaries in HUD space, independent of terrain depth. */
+    public static void renderHud(DrawContext ctx) {
+        if (!on || found.isEmpty() || !WorldProjection.ready()) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) return;
+        Window window = mc.getWindow();
+        int screenW = window.getWidth(), screenH = window.getHeight();
+        float guiScale = (float) window.getScaleFactor();
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1.0f / guiScale, 1.0f / guiScale);
+        try {
+            for (Map.Entry<Long, Mark> entry : found.entrySet()) {
+                ChunkPos chunk = new ChunkPos(entry.getKey());
+                double x = chunk.getStartX(), z = chunk.getStartZ(), y = 3.15;
+                Vector4f[] p = new Vector4f[] {
+                    WorldProjection.toClip(x, y, z, new Vector4f()),
+                    WorldProjection.toClip(x + 16, y, z, new Vector4f()),
+                    WorldProjection.toClip(x + 16, y, z + 16, new Vector4f()),
+                    WorldProjection.toClip(x, y, z + 16, new Vector4f())
+                };
+                for (int i = 0; i < 4; i++) {
+                    Vector4f a = p[i], b = p[(i + 1) & 3];
+                    drawOutlineLine(ctx, a, b, screenW, screenH, 2.0f, 0xFFFFB45C);
+                }
+            }
+        } finally {
+            ctx.getMatrices().popMatrix();
+        }
+    }
+
+    private static void drawOutlineLine(DrawContext ctx, Vector4f aIn, Vector4f bIn,
+                                        int screenW, int screenH, float width, int colour) {
+        Vector4f a = new Vector4f(aIn), b = new Vector4f(bIn);
+        if (a.w < 0.05f && b.w < 0.05f) return;
+        if (a.w < 0.05f) a.lerp(b, (0.05f - a.w) / (b.w - a.w));
+        else if (b.w < 0.05f) b.lerp(a, (0.05f - b.w) / (a.w - b.w));
+        float x0 = (a.x / a.w * 0.5f + 0.5f) * screenW;
+        float y0 = (0.5f - a.y / a.w * 0.5f) * screenH;
+        float x1 = (b.x / b.w * 0.5f + 0.5f) * screenW;
+        float y1 = (0.5f - b.y / b.w * 0.5f) * screenH;
+        float dx = x1 - x0, dy = y1 - y0;
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        if (length < 0.5f || x0 < -screenW || x0 > screenW * 2f
+                || y0 < -screenH || y0 > screenH * 2f) return;
+        var matrices = ctx.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x0, y0);
+        matrices.rotate((float) Math.atan2(dy, dx));
+        ctx.fill(0, (int) (-width / 2f), (int) Math.ceil(length),
+                (int) Math.ceil(width / 2f), colour);
+        matrices.popMatrix();
+    }
+
     private static void clear() { queue.clear(); queued.clear(); found.clear(); lastX=Integer.MIN_VALUE; lastZ=Integer.MIN_VALUE; lastScan=0; }
 }

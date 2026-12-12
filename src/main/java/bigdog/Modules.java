@@ -73,6 +73,7 @@ public class Modules {
         // ESP & Tracers
         toggle("Block ESP", () -> EspFeatures.blockEsp, () -> EspFeatures.blockEsp = !EspFeatures.blockEsp),
         toggle("Storage ESP", () -> EspFeatures.storageEsp, () -> EspFeatures.storageEsp = !EspFeatures.storageEsp),
+        toggle("Spawner ESP", () -> EspFeatures.spawnerEsp, () -> EspFeatures.spawnerEsp = !EspFeatures.spawnerEsp),
         toggle("Block Boxes", () -> EspFeatures.blockBoxes, () -> EspFeatures.blockBoxes = !EspFeatures.blockBoxes),
         toggle("Storage Boxes", () -> EspFeatures.storageBoxes, () -> EspFeatures.storageBoxes = !EspFeatures.storageBoxes),
         toggle("Block Tracers", () -> EspFeatures.blockTracers, () -> EspFeatures.blockTracers = !EspFeatures.blockTracers),

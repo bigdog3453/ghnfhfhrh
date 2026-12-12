@@ -83,6 +83,14 @@ public class BigDog implements ClientModInitializer {
             }
             if (mc.currentScreen != null || mc.options.hudHidden) return;
             EspFeatures.renderHud(ctx);
+            SuspectChunkFinder.renderHud(ctx);
+            if (EspFeatures.hasSpawner()) {
+                String warning = "⚠ SPAWNER FOUND ⚠";
+                int sw = BigDogFont.width(mc.textRenderer, warning);
+                int sx = (w - sw) / 2;
+                ctx.fill(sx - 10, 24, sx + sw + 10, 42, 0xDD650000);
+                BigDogFont.draw(ctx, mc.textRenderer, warning, sx, 28, 0xFFFF4040);
+            }
             // Top bar and a list of enabled modules
             String info = "BigDog Client  |  " + mc.getCurrentFps() + " fps";
             int iw = BigDogFont.width(mc.textRenderer, info);
