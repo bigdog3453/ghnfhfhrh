@@ -24,9 +24,9 @@ import net.minecraft.world.chunk.WorldChunk;
 public final class SuspectChunkFinder {
     public static boolean on = false;
     public static int belowY = 16;
-    public static int threshold = 8;
+    public static int threshold = 6;
     public static int radius = 10;
-    public static boolean tracers = true;
+    public static boolean tracers = false;
 
     private static final int CHUNKS_PER_TICK = 4;
     private static final int MAX_MARKS = 160;
@@ -68,8 +68,11 @@ public final class SuspectChunkFinder {
     private static int weight(BlockState s) {
         Block b=s.getBlock();
         if (b == Blocks.SPAWNER || b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL || b == Blocks.ENDER_CHEST) return 6;
-        if (b == Blocks.CRAFTING_TABLE || b == Blocks.FURNACE || b == Blocks.BLAST_FURNACE || b == Blocks.SMOKER || b == Blocks.ANVIL || b == Blocks.CHIPPED_ANVIL || b == Blocks.DAMAGED_ANVIL) return 2;
-        if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN || b == Blocks.RESPAWN_ANCHOR || b == Blocks.BEACON) return 1;
+        if (b == Blocks.CRAFTING_TABLE || b == Blocks.FURNACE || b == Blocks.BLAST_FURNACE || b == Blocks.SMOKER
+                || b == Blocks.ANVIL || b == Blocks.CHIPPED_ANVIL || b == Blocks.DAMAGED_ANVIL
+                || b == Blocks.ENCHANTING_TABLE || b == Blocks.BREWING_STAND || b == Blocks.ENDER_CHEST) return 2;
+        if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN || b == Blocks.RESPAWN_ANCHOR || b == Blocks.BEACON
+                || b == Blocks.NETHERITE_BLOCK || b == Blocks.DIAMOND_BLOCK || b == Blocks.GOLD_BLOCK) return 1;
         return 0;
     }
 
@@ -117,15 +120,17 @@ public final class SuspectChunkFinder {
             ChunkPos p=new ChunkPos(e.getKey());
             double x=p.getStartX(), z=p.getStartZ();
             // Restrained wireframe marker: never fills the entire view with a solid polygon.
-            Glow.box(matrices,out,(float)(x-camera.x),(float)(belowY-24-camera.y),(float)(z-camera.z),
-                    (float)(x+16-camera.x),(float)(belowY-23.85-camera.y),(float)(z+16-camera.z),0xFFB45C,0.9f);
+            // Put the marker at the viewer's height so it is visible from the
+            // surface. The old Y=belowY-24 placement put most markers underground.
+            float markerY = (float)(camera.y - 1.55);
+            Glow.box(matrices,out,(float)(x-camera.x),markerY,(float)(z-camera.z),
+                    (float)(x+16-camera.x),markerY+0.06f,(float)(z+16-camera.z),0xFFB45C,0.38f);
             if (tracers) {
                 float cx=(float)(x+8-camera.x), cz=(float)(z+8-camera.z);
-                Glow.box(matrices,out,cx-0.045f,(float)(belowY-24-camera.y),cz-0.045f,
-                        cx+0.045f,(float)(mcTop(camera)-camera.y),cz+0.045f,0xFFB45C,0.8f);
+                Glow.beam(matrices,out,0.0,0.0,0.0,cx,markerY+0.03f-(float)camera.y,cz,
+                        0.006f,0xFFB45C,0.20f);
             }
         }
     }
-    private static double mcTop(Vec3d camera) { return camera.y + 1.5; }
     private static void clear() { queue.clear(); queued.clear(); found.clear(); lastX=Integer.MIN_VALUE; lastZ=Integer.MIN_VALUE; lastScan=0; }
 }

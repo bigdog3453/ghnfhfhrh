@@ -198,7 +198,8 @@ public final class CombatModules {
             if (safeAnchor && !isSafeToDetonate(world, player, placePos)) return;
             int prev = player.getInventory().getSelectedSlot();
             player.getInventory().setSelectedSlot(anchorSlot);
-            BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(placePos), Direction.UP, placePos, false);
+            BlockPos support = placePos.down();
+            BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(support).add(0, 0.5, 0), Direction.UP, support, false);
             mc.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
             player.swingHand(Hand.MAIN_HAND);
             player.getInventory().setSelectedSlot(prev);
@@ -236,6 +237,8 @@ public final class CombatModules {
         for (Direction d : dirs) {
             BlockPos candidate = tPos.offset(d);
             if (!world.getBlockState(candidate).isReplaceable()) continue;
+            BlockPos support = candidate.down();
+            if (!world.getBlockState(support).isSideSolidFullSquare(world, support, Direction.UP)) continue;
             if (!world.getOtherEntities(null, new Box(candidate)).isEmpty()) continue;
             if (player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(candidate)) <= anchorRange * anchorRange) {
                 return candidate;
